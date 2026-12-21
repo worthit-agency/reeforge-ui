@@ -97,3 +97,20 @@ dialog.rf-modal.rf-modal--wide { width: min(880px, 100%); }
   .rf-table--stack td.rf-cell-actions { position: absolute; top: var(--rf-space-2); right: var(--rf-space-3); width: auto; min-height: 0; padding: 0; }
   .rf-table--stack td.rf-cell-actions::before { content: none; }
 }
+
+/* Setup steps of a company (G-11): a check when done, an empty ring when not. */
+.setup { list-style: none; margin: 0; padding: 0 var(--rf-space-5); }
+.setup__title { margin: 0; font-size: var(--rf-text-h3); }
+.setup__count { flex: none; font-variant-numeric: tabular-nums; }
+.setup__step { display: flex; align-items: center; gap: var(--rf-space-3); padding: var(--rf-space-3) 0; border-bottom: 1px solid var(--rf-border); }
+.setup__step:last-child { border-bottom: 0; }
+.setup__step strong { font-weight: 600; }
+.setup__mark { flex: none; box-sizing: border-box; display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--rf-border-strong); border-radius: var(--rf-radius-full); }
+.setup__mark svg { width: 14px; height: 14px; }
+.setup__step--done .setup__mark { border-color: transparent; background: var(--rf-success-bg); color: var(--rf-success); }
+.setup__step--in_progress .setup__mark { border-color: var(--rf-warning); }
+@media (max-width: 700px) {
+  .setup__step { flex-wrap: wrap; }
+  .setup__step .grow { flex-basis: calc(100% - 34px); }
+  .setup__step .rf-btn { margin-left: 34px; }
+}

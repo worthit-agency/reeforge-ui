@@ -72,7 +72,13 @@ export function UsersTab({ company, onDone }: { company: Company; onDone: (messa
   )
 }
 
-function InviteModal({ company, onClose, onInvited }: { company: Company; onClose: () => void; onInvited: (email: string) => void }) {
+export function InviteModal({ company, suggestedRole, onClose, onInvited }: {
+  company: Company
+  /** Role preselected when the invitation comes from a setup step; it can still be changed. */
+  suggestedRole?: Role['key']
+  onClose: () => void
+  onInvited: (email: string) => void
+}) {
   const me = useMe().data
   const roles = inviteRoles(useRoles().data ?? [], me)
   const invite = useInviteUser(company.id)
@@ -80,7 +86,7 @@ function InviteModal({ company, onClose, onInvited }: { company: Company; onClos
   const [name, setName] = useState('')
   const [roleId, setRoleId] = useState<number | ''>('')
   // A company Admin can only invite Accountants: preselect it when it is the only choice.
-  const role: Role | undefined = roles.find((r) => r.id === roleId) ?? (roles.length === 1 ? roles[0] : undefined)
+  const role: Role | undefined = roles.find((r) => r.id === roleId) ?? (roles.length === 1 ? roles[0] : roles.find((r) => r.key === suggestedRole))
 
   function submit(e: FormEvent) {
     e.preventDefault()

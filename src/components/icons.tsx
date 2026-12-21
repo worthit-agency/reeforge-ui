@@ -14,6 +14,11 @@ export const IconMore = () => (
     <circle cx="19" cy="12" r="1" fill="currentColor" />
   </Svg>
 )
+export const IconCheck = () => (
+  <Svg>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </Svg>
+)
 export const IconUpload = () => (
   <Svg>
     <path d="M12 16V4M7 9l5-5 5 5M4 20h16" />

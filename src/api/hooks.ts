@@ -13,6 +13,7 @@ import type {
   DeleteCertificateResult,
   Invoice,
   NewToken,
+  Onboarding,
   Paginated,
   XeroConnection,
   XeroPending,
@@ -53,14 +54,17 @@ export const useRoles = () =>
   useQuery({ queryKey: ['roles'], queryFn: () => api<{ data: Role[] }>('/roles').then((r) => r.data), staleTime: Infinity })
 
 export const useCompanyUsers = (companyId: number, enabled = true) =>
-  useQuery({ queryKey: ['company-users', companyId], queryFn: () => api<{ data: CompanyUser[] }>(`/companies/${companyId}/users`).then((r) => r.data), enabled })
+  useQuery({ queryKey: ['company-users', companyId], queryFn: () => api<{ data: CompanyUser[] }>(`/companies/${companyId}/users`).then((r) => r.data), enabled, refetchOnWindowFocus: true })
 
 export function useInviteUser(companyId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: ({ email, name, role }: { email: string; name: string; role: Pick<Role, 'id' | 'key'> }) =>
       api<{ data: CompanyUser }>(`/companies/${companyId}/users`, { method: 'POST', body: { email, name, role: { id: role.id, key: role.key } } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['company-users', companyId] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['company-users', companyId] })
+      qc.invalidateQueries({ queryKey: onboardingKey(companyId) })
+    },
   })
 }
 
@@ -69,7 +73,10 @@ export function useChangeRole(companyId: number) {
   return useMutation({
     mutationFn: ({ userId, role }: { userId: number; role: Pick<Role, 'id' | 'key'> }) =>
       api<{ data: CompanyUser }>(`/companies/${companyId}/users/${userId}`, { method: 'PATCH', body: { role: { id: role.id, key: role.key } } }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['company-users', companyId] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['company-users', companyId] })
+      qc.invalidateQueries({ queryKey: onboardingKey(companyId) })
+    },
   })
 }
 
@@ -77,7 +84,10 @@ export function useRemoveUser(companyId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (userId: number) => api(`/companies/${companyId}/users/${userId}`, { method: 'DELETE' }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['company-users', companyId] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['company-users', companyId] })
+      qc.invalidateQueries({ queryKey: onboardingKey(companyId) })
+    },
   })
 }
 
@@ -87,6 +97,21 @@ export const useCompanies = (page = 1) =>
 
 export const useCompany = (id: number) =>
   useQuery({ queryKey: ['company', id], queryFn: () => api<{ data: Company }>(`/companies/${id}`).then((r) => r.data) })
+
+/** Under ['company', id], so whatever refreshes the company refreshes its setup steps too. */
+export const onboardingKey = (companyId: number) => ['company', companyId, 'onboarding'] as const
+
+/**
+ * What is left to set up the company (Super Admin and company Admin). Asked again when the window gets the focus:
+ * some steps are done elsewhere (the accountant connects Xero with the link, someone accepts an invitation).
+ */
+export const useOnboarding = (companyId: number, enabled: boolean) =>
+  useQuery({
+    queryKey: onboardingKey(companyId),
+    queryFn: () => api<{ data: Onboarding }>(`/companies/${companyId}/onboarding`).then((r) => r.data),
+    enabled,
+    refetchOnWindowFocus: true,
+  })
 
 export function useSaveCompany(id?: number) {
   const qc = useQueryClient()
@@ -276,7 +301,10 @@ export function useXeroSettings(companyId: number) {
   return useMutation({
     mutationFn: (body: { tax_labels: Record<string, string>; payment_type: string }) =>
       api(`/companies/${companyId}/xero/settings`, { method: 'PUT', body }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['xero', companyId] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['xero', companyId] })
+      qc.invalidateQueries({ queryKey: onboardingKey(companyId) })
+    },
   })
 }
 
@@ -296,6 +324,9 @@ export function useXeroDisconnect(companyId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () => api(`/companies/${companyId}/xero`, { method: 'DELETE' }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['xero', companyId] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['xero', companyId] })
+      qc.invalidateQueries({ queryKey: onboardingKey(companyId) })
+    },
   })
 }

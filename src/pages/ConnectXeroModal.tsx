@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useXeroLink } from '../api/hooks'
+import { onboardingKey, useXeroLink } from '../api/hooks'
 import { ErrorAlert, Modal } from '../components/ui'
 import { onXeroResult } from './xeroChannel'
 import { xeroResult, type XeroResult } from './xeroResult'
@@ -35,6 +35,7 @@ export function ConnectXeroModal({ companyId, onClose }: { companyId: number; on
         if (outcome.ok) {
           qc.invalidateQueries({ queryKey: ['xero', companyId] })
           qc.invalidateQueries({ queryKey: ['xero-pending', companyId] })
+          qc.invalidateQueries({ queryKey: onboardingKey(companyId) })
         }
       }),
     [qc, companyId],

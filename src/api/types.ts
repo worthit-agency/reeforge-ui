@@ -41,6 +41,7 @@ export type Ability =
   | 'manageUsers'
   | 'changeRoles'
   | 'viewAudit'
+  | 'viewOnboarding'
 
 export interface Company {
   id: number
@@ -72,6 +73,29 @@ export interface CompanyUser {
   role: Role
   password_set: boolean
   status: 'pending' | 'accepted'
+}
+
+/** What is left before a company can fiscalize (G-11), worked out by nexo-bk on every call. */
+export interface Onboarding {
+  /** Every required step is done. */
+  complete: boolean
+  next_step: OnboardingStepKey | null
+  steps: OnboardingStep[]
+}
+
+export type OnboardingStepKey = 'certificate' | 'channel' | 'xero_connection' | 'xero_mapping' | 'accountants'
+
+export interface OnboardingStep {
+  key: OnboardingStepKey
+  status: 'done' | 'in_progress' | 'pending'
+  required: boolean
+  /** channel only */
+  value?: Channel
+  /** xero_connection only */
+  organisation?: string | null
+  /** accountants only: with access, and invited but not accepted yet */
+  accepted?: number
+  pending?: number
 }
 
 /** A tax label TaxCore accepts for a company, as nexo-bk reads it from the V-SDC. */

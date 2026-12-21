@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useXero, useXeroDisconnect, useXeroPending, useXeroSettings, useXeroSync } from '../api/hooks'
 import { ApiError } from '../api/client'
 import { XERO_PAYMENT_TYPES, type XeroConnection } from '../api/types'
@@ -6,9 +6,11 @@ import { Badge, ErrorAlert, Field, Modal, Skeleton } from '../components/ui'
 import { formatDate, parseTaxLabels, stringifyTaxLabels } from '../format'
 import { ConnectXeroModal } from './ConnectXeroModal'
 
+/** The setup step "Set up mapping" puts the cursor in the tax labels, once. */
+type MappingFocus = { focusMapping?: boolean; onMappingFocused?: () => void }
 type XeroPermissions = { canConnect: boolean; canConfigure: boolean; canDisconnect: boolean; canSync: boolean }
 
-export function XeroTab({ companyId, ...perms }: { companyId: number } & XeroPermissions) {
+export function XeroTab({ companyId, ...perms }: { companyId: number } & XeroPermissions & MappingFocus) {
   const q = useXero(companyId)
   // The modal lives here, not in the children: connecting swaps NotConnected for Connected,
   // and it has to stay open to show the outcome.
@@ -39,7 +41,7 @@ function NotConnected({ onConnect, canConnect }: { onConnect: () => void; canCon
   )
 }
 
-function Connected({ companyId, conn, onConnect, canConnect, canConfigure, canDisconnect, canSync }: { companyId: number; conn: XeroConnection; onConnect: () => void } & XeroPermissions) {
+function Connected({ companyId, conn, onConnect, canConnect, canConfigure, canDisconnect, canSync, focusMapping, onMappingFocused }: { companyId: number; conn: XeroConnection; onConnect: () => void } & XeroPermissions & MappingFocus) {
   const pending = useXeroPending(companyId, true)
   const disconnect = useXeroDisconnect(companyId)
   const sync = useXeroSync(companyId)
@@ -75,7 +77,7 @@ function Connected({ companyId, conn, onConnect, canConnect, canConfigure, canDi
         )}
       </div>
 
-      <MappingForm key={JSON.stringify([conn.tax_labels, conn.payment_type])} companyId={companyId} conn={conn} readOnly={!canConfigure} />
+      <MappingForm key={JSON.stringify([conn.tax_labels, conn.payment_type])} companyId={companyId} conn={conn} readOnly={!canConfigure} focusMapping={focusMapping} onMappingFocused={onMappingFocused} />
 
       <div className="stack" style={{ gap: 8 }}>
         <h2 style={{ margin: 0 }}>Waiting on Xero documents</h2>
@@ -122,11 +124,19 @@ function Connected({ companyId, conn, onConnect, canConnect, canConfigure, canDi
   )
 }
 
-function MappingForm({ companyId, conn, readOnly }: { companyId: number; conn: XeroConnection; readOnly: boolean }) {
+function MappingForm({ companyId, conn, readOnly, focusMapping, onMappingFocused }: { companyId: number; conn: XeroConnection; readOnly: boolean } & MappingFocus) {
   const save = useXeroSettings(companyId)
   const [labels, setLabels] = useState(stringifyTaxLabels(conn.tax_labels))
   const [payment, setPayment] = useState(conn.payment_type ?? 'Other')
   const [saved, setSaved] = useState(false)
+  const taxLabels = useRef<HTMLTextAreaElement>(null)
+
+  useEffect(() => {
+    if (!focusMapping || !taxLabels.current) return
+    taxLabels.current.focus({ preventScroll: true })
+    taxLabels.current.scrollIntoView({ block: 'center' })
+    onMappingFocused?.()
+  }, [focusMapping, onMappingFocused])
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -139,7 +149,7 @@ function MappingForm({ companyId, conn, readOnly }: { companyId: number; conn: X
     <form className="rf-panel rf-panel__body form" onSubmit={submit}>
       <h2 style={{ margin: 0 }}>Invoice mapping</h2>
       <Field label="Tax labels" help="One per line: Xero tax type = TaxCore label, e.g. OUTPUT=A">
-        <textarea className="rf-textarea rf-input--mono" rows={5} value={labels} onChange={(e) => setLabels(e.target.value)} spellCheck={false} readOnly={readOnly} />
+        <textarea ref={taxLabels} className="rf-textarea rf-input--mono" rows={5} value={labels} onChange={(e) => setLabels(e.target.value)} spellCheck={false} readOnly={readOnly} />
       </Field>
       <Field label="Payment type for unpaid invoices">
         <select className="rf-select" value={payment} onChange={(e) => setPayment(e.target.value)} disabled={readOnly}>
