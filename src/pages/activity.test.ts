@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { actionLabel, actorLabel, detailText } from './activity'
+import { ACTION_OPTIONS, actionLabel, actorLabel, detailText } from './activity'
 
 describe('activity', () => {
   it('names known actions and keeps unknown ones readable', () => {
     expect(actionLabel('invoice.fiscalized')).toBe('Invoice fiscalized')
     expect(actionLabel('user.role_changed')).toBe('Role changed')
+    expect(actionLabel('certificate.revoked')).toBe('Certificate revoked')
+    expect(ACTION_OPTIONS).toContainEqual({ value: 'certificate.revoked', label: 'Certificate revoked' })
     expect(actionLabel('company.archived')).toBe('Company archived')
     expect(actionLabel('company.unarchived')).toBe('Company reactivated')
     expect(actionLabel('invoice.voided_by_admin')).toBe('Invoice voided by admin')

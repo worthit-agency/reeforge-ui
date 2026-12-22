@@ -31,6 +31,7 @@ export type Ability =
   | 'delete'
   | 'archive'
   | 'manageCertificates'
+  | 'revokeCertificates'
   | 'fiscalize'
   | 'deleteInvoice'
   | 'manageXero'
@@ -97,6 +98,14 @@ export interface Certificate {
 export interface DeleteCertificateResult {
   message: string
   usable_certificates: number
+  warning: string | null
+}
+
+export interface RevokeCertificateResult {
+  data: Certificate
+  usable_certificates: number
+  /** external_id of the invoices tried with it that may still get signed: resending signs them with another certificate. */
+  unresolved_invoices: string[]
   warning: string | null
 }
 

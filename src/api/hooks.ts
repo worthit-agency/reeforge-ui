@@ -11,6 +11,7 @@ import type {
   Role,
   TaxRate,
   DeleteCertificateResult,
+  RevokeCertificateResult,
   Invoice,
   NewToken,
   Paginated,
@@ -208,6 +209,21 @@ export const useInvoiceCounts = (companyId: number) =>
         number | undefined
       >,
   })
+
+/** Final (G-20): the company Admin or the Super Admin. 409 if it was already revoked, so the list is refreshed on failure too. */
+export function useRevokeCertificate(companyId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ certificateId, reason }: { certificateId: number; reason: string }) =>
+      api<RevokeCertificateResult>(`/companies/${companyId}/certificates/${certificateId}/revoke`, { method: 'POST', body: { reason: reason.trim() || null } }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['certificates', companyId] })
+      qc.invalidateQueries({ queryKey: ['companies'] })
+      qc.invalidateQueries({ queryKey: ['company', companyId] })
+      qc.invalidateQueries({ queryKey: ['audit'] })
+    },
+  })
+}
 
 /** nexo-bk only deletes an invoice TaxCore rejected for good: it was never signed (409 otherwise). */
 export function useDeleteInvoice(companyId: number) {
