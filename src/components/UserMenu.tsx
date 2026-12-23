@@ -46,6 +46,17 @@ export function UserMenu() {
           <button type="button" className="rf-menu__item" role="menuitem" onClick={() => { close(); void signOut() }}>
             <IconLogout />Sign out
           </button>
+          {me?.product && (
+            <>
+              <div className="rf-menu__sep" role="separator" />
+              {/* Required by the VSMS accreditation: manufacturer, serial number and version within easy reach. */}
+              <div className="rf-menu__label">
+                {me.product.name} {me.product.version}<br />
+                Manufacturer: {me.product.manufacturer}<br />
+                Serial number: <span className="rf-mono">{__BUILD_ID__}</span>
+              </div>
+            </>
+          )}
         </>
       )}
     </Menu>

@@ -124,6 +124,10 @@ export function lineProblems(line: LineForm, n: number): string[] {
 /** A new line can be added only once every line so far is complete, so no half-filled line is left behind. */
 export const canAddLine = (form: InvoiceFormState): boolean => form.lines.every((l, i) => lineProblems(l, i + 1).length === 0)
 
+/** A refund and a copy must name the invoice they refer to; any other may (a sale that follows an advance or a proforma). */
+export const needsReference = (form: Pick<InvoiceFormState, 'invoiceType' | 'transactionType'>): boolean =>
+  form.transactionType === 'Refund' || form.invoiceType === 'Copy'
+
 /** What stops the invoice from being sent, in the order the form is filled. Empty when it can be sent. */
 export function invoiceProblems(form: InvoiceFormState): string[] {
   const problems: string[] = []
@@ -133,9 +137,10 @@ export function invoiceProblems(form: InvoiceFormState): string[] {
   else if (id.length > 100) problems.push('The external ID is at most 100 characters.')
   else if (id.startsWith('xero:')) problems.push('External IDs starting with "xero:" belong to Xero.')
 
-  if (form.transactionType === 'Refund' && !form.referentDocumentNumber.trim()) {
-    problems.push('A refund needs the number of the invoice it refunds.')
+  if (needsReference(form) && !form.referentDocumentNumber.trim()) {
+    problems.push(form.invoiceType === 'Copy' ? 'A copy needs the number of the original invoice.' : 'A refund needs the number of the invoice it refunds.')
   }
+  if (form.referentDocumentNumber.trim().length > 50) problems.push('The original invoice number is at most 50 characters.')
   if (form.buyerId.trim().length > 20) problems.push('The buyer ID is at most 20 characters.')
   if (form.cashier.trim().length > 50) problems.push('The cashier is at most 50 characters.')
 
@@ -167,7 +172,7 @@ export interface InvoiceRequestBody {
   }
 }
 
-/** The request body. Optional fields are left out when empty; the referent only goes with a refund. */
+/** The request body. Optional fields are left out when empty. */
 export function buildInvoice(form: InvoiceFormState): InvoiceRequestBody {
   const optional = (value: string) => (value.trim() ? value.trim() : undefined)
   return {
@@ -175,7 +180,7 @@ export function buildInvoice(form: InvoiceFormState): InvoiceRequestBody {
     invoice: {
       invoiceType: form.invoiceType,
       transactionType: form.transactionType,
-      ...(form.transactionType === 'Refund' && { referentDocumentNumber: form.referentDocumentNumber.trim() }),
+      ...(optional(form.referentDocumentNumber) && { referentDocumentNumber: optional(form.referentDocumentNumber) }),
       ...(optional(form.buyerId) && { buyerId: optional(form.buyerId) }),
       ...(optional(form.cashier) && { cashier: optional(form.cashier) }),
       payment: form.payments.map((p) => ({ amount: toNumber(p.amount), paymentType: p.paymentType })),

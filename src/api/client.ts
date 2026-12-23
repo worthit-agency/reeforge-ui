@@ -52,6 +52,19 @@ export async function api<T = unknown>(
   return json as T
 }
 
+/** A file of the API (e.g. the fiscal PDF). A plain link cannot fetch it: the token goes in a header. */
+export async function apiFile(path: string): Promise<Blob> {
+  const token = tokenStore.get()
+  const res = await fetch(`${BASE}/api${path}`, {
+    headers: { Accept: 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
+  })
+  if (res.ok) return res.blob()
+
+  if (res.status === 401) onUnauthorized()
+  const json = safeJson(await res.text())
+  throw new ApiError(res.status, json?.message ?? `Request failed (${res.status})`, json?.errors ?? {}, json)
+}
+
 function safeJson(text: string) {
   try {
     return JSON.parse(text)

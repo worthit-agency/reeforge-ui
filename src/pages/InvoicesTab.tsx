@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useInvoice, useInvoiceCounts, useInvoices } from '../api/hooks'
+import { useDownloadInvoicePdf, useInvoice, useInvoiceCounts, useInvoices } from '../api/hooks'
 import type { Channel, Invoice, InvoiceStatus } from '../api/types'
 import { IconMore, IconTrash } from '../components/icons'
 import { Menu } from '../components/Menu'
@@ -115,9 +115,24 @@ export function InvoicesTab({
 
 function InvoiceDetail({ companyId, id, onClose }: { companyId: number; id: number; onClose: () => void }) {
   const q = useInvoice(companyId, id)
+  const pdf = useDownloadInvoicePdf(companyId)
   const i = q.data
   return (
-    <Modal title={i ? `Invoice ${i.external_id}` : 'Invoice'} onClose={onClose} foot={<button className="rf-btn rf-btn--secondary" onClick={onClose}>Close</button>}>
+    <Modal
+      title={i ? `Invoice ${i.external_id}` : 'Invoice'}
+      onClose={onClose}
+      foot={
+        <>
+          <button className="rf-btn rf-btn--secondary" onClick={onClose}>Close</button>
+          {i?.status === 'fiscalized' && (
+            <button className="rf-btn rf-btn--primary" disabled={pdf.isPending} aria-busy={pdf.isPending} onClick={() => pdf.mutate(i)}>
+              {pdf.isPending ? 'Preparing PDF…' : 'Download PDF'}
+            </button>
+          )}
+        </>
+      }
+    >
+      {pdf.isError && <ErrorAlert error={pdf.error} />}
       {q.isLoading && <Skeleton rows={3} />}
       {q.isError && <ErrorAlert error={q.error} />}
       {i && (

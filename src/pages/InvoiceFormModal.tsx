@@ -18,6 +18,7 @@ import {
   invoiceProblems,
   itemsTotal,
   lineTotal,
+  needsReference,
   paymentsTotal,
   syncPayment,
   taxRateText,
@@ -30,6 +31,13 @@ import {
 
 const money = (n: number) => n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const SHOWN_PROBLEMS = 3
+
+const referenceHelp = (form: InvoiceFormState): string => {
+  if (form.invoiceType === 'Copy') return 'The TaxCore number of the invoice being copied.'
+  if (form.transactionType === 'Refund') return 'The TaxCore number of the invoice being refunded.'
+  return 'If this sale follows an advance or a proforma, the TaxCore number of that invoice.'
+}
+
 /** TaxCore's sandbox sometimes takes 15 s or more; after this the modal says so instead of looking stuck. */
 const SLOW_AFTER_MS = 8000
 
@@ -170,9 +178,13 @@ export function InvoiceFormModal({ companyId, onClose }: { companyId: number; on
               </Field>
             </div>
 
-            {form.transactionType === 'Refund' && (
-              <RefundReference companyId={companyId} value={form.referentDocumentNumber} onChange={(referentDocumentNumber) => set({ referentDocumentNumber })} />
-            )}
+            <OriginalReference
+              companyId={companyId}
+              required={needsReference(form)}
+              help={referenceHelp(form)}
+              value={form.referentDocumentNumber}
+              onChange={(referentDocumentNumber) => set({ referentDocumentNumber })}
+            />
 
             <fieldset className="inv-section">
               <legend className="rf-label">Items</legend>
@@ -274,13 +286,25 @@ export function InvoiceFormModal({ companyId, onClose }: { companyId: number; on
 }
 
 /** The invoice a refund gives money back for: any number can be typed; the fiscalized ones are suggested. */
-function RefundReference({ companyId, value, onChange }: { companyId: number; value: string; onChange: (v: string) => void }) {
+function OriginalReference({
+  companyId,
+  required,
+  help,
+  value,
+  onChange,
+}: {
+  companyId: number
+  required: boolean
+  help: string
+  value: string
+  onChange: (v: string) => void
+}) {
   const fiscalized = useInvoices(companyId, 1, 'fiscalized')
   const numbers = (fiscalized.data?.data ?? []).map((i) => i.invoice_number).filter((n): n is string => !!n)
   return (
-    <Field label="Original invoice number" help="The TaxCore number of the invoice being refunded.">
-      <input className="rf-input rf-input--mono" list="refund-invoices" value={value} onChange={(e) => onChange(e.target.value)} />
-      <datalist id="refund-invoices">{numbers.map((n) => <option key={n} value={n} />)}</datalist>
+    <Field label={required ? 'Original invoice number' : 'Original invoice number (optional)'} help={help}>
+      <input className="rf-input rf-input--mono" list="original-invoices" aria-required={required} value={value} onChange={(e) => onChange(e.target.value)} />
+      <datalist id="original-invoices">{numbers.map((n) => <option key={n} value={n} />)}</datalist>
     </Field>
   )
 }
