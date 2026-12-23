@@ -15,6 +15,7 @@ const ACTIONS: Record<string, string> = {
   'company.unarchived': 'Company reactivated',
   'company.deleted': 'Company deleted',
   'certificate.uploaded': 'Certificate uploaded',
+  'certificate.revoked': 'Certificate revoked',
   'certificate.deleted': 'Certificate deleted',
   'invoice.fiscalized': 'Invoice fiscalized',
   'invoice.refund_fiscalized': 'Refund fiscalized',

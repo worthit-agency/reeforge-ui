@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useCertificates } from '../api/hooks'
-import type { Certificate } from '../api/types'
-import { IconMore, IconTrash } from '../components/icons'
+import type { Ability, Certificate } from '../api/types'
+import { IconBan, IconMore, IconTrash } from '../components/icons'
 import { Menu } from '../components/Menu'
 import { Badge, Empty, ErrorAlert, Skeleton } from '../components/ui'
 import { daysUntil, formatDate } from '../format'
-import { isLastUsable } from './certificates'
+import { certificateActions, isLastUsable } from './certificates'
 import { DeleteCertificateModal } from './DeleteCertificateModal'
+import { RevokeCertificateModal } from './RevokeCertificateModal'
 
 function certBadge(c: Certificate) {
   if (c.revoked_at) return <Badge cls="rf-badge--danger">Revoked</Badge>
@@ -16,21 +17,49 @@ function certBadge(c: Certificate) {
   return <Badge cls="rf-badge--success">Valid</Badge>
 }
 
+/** Only the actions this user may take on this certificate; no menu at all if none. */
+function RowMenu({ certificate, abilities, onRevoke, onDelete }: { certificate: Certificate; abilities: Ability[]; onRevoke: () => void; onDelete: () => void }) {
+  const { revoke, remove } = certificateActions(certificate, abilities)
+  if (!revoke && !remove) return null
+
+  return (
+    <Menu label={`Actions for certificate ${certificate.uid}`} buttonClass="rf-btn rf-btn--ghost rf-icon-btn rf-btn--sm" trigger={<IconMore />}>
+      {(close) => (
+        <>
+          {revoke && (
+            <button type="button" className="rf-menu__item rf-menu__item--danger" role="menuitem" onClick={() => { close(); onRevoke() }}>
+              <IconBan />Revoke certificate
+            </button>
+          )}
+          {remove && (
+            <button type="button" className="rf-menu__item rf-menu__item--danger" role="menuitem" onClick={() => { close(); onDelete() }}>
+              <IconTrash />Delete certificate
+            </button>
+          )}
+        </>
+      )}
+    </Menu>
+  )
+}
+
 /** The upload form lives in a modal owned by the company page; this tab only asks to open it. */
 export function CertificatesTab({
   companyId,
   onUpload,
-  onDeleted,
-  canManage,
+  onDone,
+  abilities,
 }: {
   companyId: number
   onUpload: () => void
-  onDeleted: (message: string) => void
-  /** Upload and delete: the company Admin only. */
-  canManage: boolean
+  /** A certificate was deleted or revoked. */
+  onDone: (message: string) => void
+  abilities: Ability[]
 }) {
+  // Upload and delete: the company Admin only.
+  const canManage = abilities.includes('manageCertificates')
   const q = useCertificates(companyId)
   const [deleting, setDeleting] = useState<Certificate | null>(null)
+  const [revoking, setRevoking] = useState<Certificate | null>(null)
 
   return (
     <div className="stack">
@@ -68,15 +97,7 @@ export function CertificatesTab({
                     <td data-label="Status">{certBadge(c)}</td>
                     <td data-label="Valid until">{formatDate(c.valid_to)}</td>
                     <td className="rf-col-num rf-cell-actions">
-                      {canManage && (
-                        <Menu label={`Actions for certificate ${c.uid}`} buttonClass="rf-btn rf-btn--ghost rf-icon-btn rf-btn--sm" trigger={<IconMore />}>
-                          {(close) => (
-                            <button type="button" className="rf-menu__item rf-menu__item--danger" role="menuitem" onClick={() => { close(); setDeleting(c) }}>
-                              <IconTrash />Delete certificate
-                            </button>
-                          )}
-                        </Menu>
-                      )}
+                      <RowMenu certificate={c} abilities={abilities} onRevoke={() => setRevoking(c)} onDelete={() => setDeleting(c)} />
                     </td>
                   </tr>
                 ))}
@@ -91,7 +112,16 @@ export function CertificatesTab({
           certificate={deleting}
           lastUsable={isLastUsable(q.data, deleting.id)}
           onClose={() => setDeleting(null)}
-          onDeleted={onDeleted}
+          onDeleted={onDone}
+        />
+      )}
+      {revoking && q.data && (
+        <RevokeCertificateModal
+          companyId={companyId}
+          certificate={revoking}
+          lastUsable={isLastUsable(q.data, revoking.id)}
+          onClose={() => setRevoking(null)}
+          onRevoked={onDone}
         />
       )}
     </div>
