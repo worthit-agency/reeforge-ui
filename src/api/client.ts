@@ -65,7 +65,6 @@ export async function apiFile(path: string): Promise<Blob> {
   throw new ApiError(res.status, json?.message ?? `Request failed (${res.status})`, json?.errors ?? {}, json)
 }
 
-
 function safeJson(text: string) {
   try {
     return JSON.parse(text)
