@@ -128,6 +128,15 @@ export const canAddLine = (form: InvoiceFormState): boolean => form.lines.every(
 export const needsReference = (form: Pick<InvoiceFormState, 'invoiceType' | 'transactionType'>): boolean =>
   form.transactionType === 'Refund' || form.invoiceType === 'Copy'
 
+/**
+ * Changes the type or the transaction. A reference typed because the invoice needed one (a refund, a copy) is
+ * dropped when it no longer does: it names another document, and a signed invoice cannot be corrected.
+ */
+export function withKind(form: InvoiceFormState, kind: Partial<Pick<InvoiceFormState, 'invoiceType' | 'transactionType'>>): InvoiceFormState {
+  const next = { ...form, ...kind }
+  return needsReference(form) && !needsReference(next) ? { ...next, referentDocumentNumber: '' } : next
+}
+
 /** What stops the invoice from being sent, in the order the form is filled. Empty when it can be sent. */
 export function invoiceProblems(form: InvoiceFormState): string[] {
   const problems: string[] = []

@@ -23,6 +23,7 @@ import {
   syncPayment,
   taxRateText,
   toJsonText,
+  withKind,
   withTaxLabels,
   type InvoiceFormState,
   type LineForm,
@@ -91,6 +92,7 @@ export function InvoiceFormModal({ companyId, onClose }: { companyId: number; on
   }
 
   const set = (patch: Partial<InvoiceFormState>) => setForm((f) => ({ ...f, ...patch }))
+  const setKind = (kind: Parameters<typeof withKind>[1]) => setForm((f) => withKind(f, kind))
   const setLine = (i: number, patch: Partial<LineForm>) =>
     setForm((f) => syncPayment({ ...f, lines: f.lines.map((l, k) => (k === i ? { ...l, ...patch } : l)) }))
   const addLine = () => setForm((f) => (canAddLine(f) ? syncPayment({ ...f, lines: [...f.lines, emptyLine(defaultTaxLabel(labels))] }) : f))
@@ -167,12 +169,12 @@ export function InvoiceFormModal({ companyId, onClose }: { companyId: number; on
                 <input className="rf-input rf-input--mono" value={form.externalId} onChange={(e) => set({ externalId: e.target.value })} />
               </Field>
               <Field label="Invoice type">
-                <select className="rf-select" value={form.invoiceType} onChange={(e) => set({ invoiceType: e.target.value as InvoiceFormState['invoiceType'] })}>
+                <select className="rf-select" value={form.invoiceType} onChange={(e) => setKind({ invoiceType: e.target.value as InvoiceFormState['invoiceType'] })}>
                   {INVOICE_TYPES.map((t) => <option key={t}>{t}</option>)}
                 </select>
               </Field>
               <Field label="Transaction">
-                <select className="rf-select" value={form.transactionType} onChange={(e) => set({ transactionType: e.target.value as InvoiceFormState['transactionType'] })}>
+                <select className="rf-select" value={form.transactionType} onChange={(e) => setKind({ transactionType: e.target.value as InvoiceFormState['transactionType'] })}>
                   {TRANSACTION_TYPES.map((t) => <option key={t}>{t}</option>)}
                 </select>
               </Field>
@@ -285,7 +287,7 @@ export function InvoiceFormModal({ companyId, onClose }: { companyId: number; on
   )
 }
 
-/** The invoice a refund gives money back for: any number can be typed; the fiscalized ones are suggested. */
+/** The invoice a refund, a copy or a follow-up sale refers to: any number can be typed; the fiscalized ones are suggested. */
 function OriginalReference({
   companyId,
   required,
