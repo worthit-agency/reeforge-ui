@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildInvoice, canAddLine, defaultTaxLabel, emptyForm, emptyLine, formFromJson, invoiceProblems, itemsTotal, lineProblems, lineTotal, newExternalId, paymentsTotal, syncPayment, taxRateText, toJsonText, toNumber, withTaxLabels, type InvoiceFormState } from './invoiceForm'
+import { buildInvoice, canAddLine, defaultTaxLabel, emptyForm, emptyLine, formFromJson, invoiceProblems, itemsTotal, lineProblems, lineTotal, needsReference, newExternalId, paymentsTotal, syncPayment, taxRateText, toJsonText, toNumber, withKind, withTaxLabels, type InvoiceFormState } from './invoiceForm'
 
 const filled = (over: Partial<InvoiceFormState> = {}): InvoiceFormState => ({
   ...emptyForm(new Date(2026, 9, 15, 16, 5, 9)),
@@ -33,7 +33,7 @@ describe('invoice form', () => {
     expect(paymentsTotal(filled())).toBe(350)
   })
 
-  it('builds the request the API takes: totals computed, labels upper-cased, referent only for a refund', () => {
+  it('builds the request the API takes: totals computed, labels upper-cased, empty optional fields left out', () => {
     const body = buildInvoice(filled({ externalId: ' UI-1 ' }))
     expect(body).toEqual({
       external_id: 'UI-1',
@@ -70,6 +70,36 @@ describe('invoice form', () => {
     expect(invoiceProblems(filled({ transactionType: 'Refund' }))).toContain('A refund needs the number of the invoice it refunds.')
     expect(invoiceProblems(filled({ externalId: 'xero:abc' }))).toContain('External IDs starting with "xero:" belong to Xero.')
     expect(invoiceProblems(filled({ externalId: '  ' }))).toContain('The external ID is required.')
+  })
+
+  it('a copy needs the original invoice, as a sale and as a refund', () => {
+    for (const transactionType of ['Sale', 'Refund'] as const) {
+      const copy = filled({ invoiceType: 'Copy', transactionType })
+      expect(needsReference(copy)).toBe(true)
+      expect(invoiceProblems(copy)).toEqual(['A copy needs the number of the original invoice.'])
+      expect(invoiceProblems({ ...copy, referentDocumentNumber: '5VPJ-24' })).toEqual([])
+    }
+  })
+
+  it('a sale may name the advance or proforma it follows, and is sent with it', () => {
+    const sale = filled({ referentDocumentNumber: ' 5VPJ-30 ' })
+    expect(needsReference(sale)).toBe(false)
+    expect(invoiceProblems(sale)).toEqual([])
+    expect(buildInvoice(sale).invoice.referentDocumentNumber).toBe('5VPJ-30')
+    expect(formFromJson(toJsonText(sale))?.form.referentDocumentNumber).toBe('5VPJ-30')
+    expect(invoiceProblems(filled({ referentDocumentNumber: 'x'.repeat(51) }))).toEqual(['The original invoice number is at most 50 characters.'])
+  })
+
+  it('a reference typed for a refund or a copy does not follow into a sale that does not need it', () => {
+    const refund = filled({ transactionType: 'Refund', referentDocumentNumber: '5VPJ-24' })
+    expect(withKind(refund, { transactionType: 'Sale' }).referentDocumentNumber).toBe('')
+    const copy = filled({ invoiceType: 'Copy', referentDocumentNumber: '5VPJ-24' })
+    expect(withKind(copy, { invoiceType: 'Normal' }).referentDocumentNumber).toBe('')
+
+    // Still needed, or typed on purpose for a sale: it stays.
+    expect(withKind(refund, { invoiceType: 'Copy' }).referentDocumentNumber).toBe('5VPJ-24')
+    expect(withKind(filled({ referentDocumentNumber: '5VPJ-30' }), { invoiceType: 'Advance' }).referentDocumentNumber).toBe('5VPJ-30')
+    expect(withKind(filled({ referentDocumentNumber: '5VPJ-30' }), { transactionType: 'Refund' }).referentDocumentNumber).toBe('5VPJ-30')
   })
 
   it('payments that do not match the items are explained, within a cent', () => {
