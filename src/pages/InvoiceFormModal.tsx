@@ -331,6 +331,16 @@ function CreateFailure({ error }: { error: unknown }) {
     )
   }
 
+  if (rejection.notSent) {
+    return (
+      <div className="rf-alert rf-alert--danger" role="alert">
+        <div>
+          <strong>This invoice was not sent to TaxCore.</strong> {asSentence(rejection.message)} Nothing was signed. Your data is fine: once this is solved, send it again.
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="rf-alert rf-alert--danger" role="alert">
       <div>

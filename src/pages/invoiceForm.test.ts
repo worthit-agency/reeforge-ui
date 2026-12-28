@@ -150,6 +150,11 @@ describe('invoice form', () => {
     expect(result?.form.lines[0]).toEqual({ name: 'Tea', quantity: '1', unitPrice: '100', label: 'A' })
   })
 
+  it('a cashier typed in the JSON is listed as dropped: the form always uses the signed-in user', () => {
+    const json = JSON.stringify({ external_id: 'X-1', invoice: { ...buildInvoice(filled({})).invoice, cashier: 'Ana' } })
+    expect(formFromJson(json)?.dropped).toEqual(['invoice.cashier'])
+  })
+
   it('text that is not an invoice object is refused', () => {
     expect(formFromJson('not json')).toBeNull()
     expect(formFromJson('[]')).toBeNull()
