@@ -53,6 +53,7 @@ describe('invoice form', () => {
     expect(refund.invoice).toMatchObject({ transactionType: 'Refund', referentDocumentNumber: '5VPJ-24', buyerId: '123' })
     // The API names the signed-in user.
     expect(refund.invoice).not.toHaveProperty('cashier')
+    
   })
 
   it('a form that is ready has no problems', () => {
