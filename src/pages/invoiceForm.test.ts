@@ -49,8 +49,11 @@ describe('invoice form', () => {
     })
     expect('referentDocumentNumber' in body.invoice).toBe(false)
 
-    const refund = buildInvoice(filled({ transactionType: 'Refund', referentDocumentNumber: ' 5VPJ-24 ', buyerId: '123', cashier: ' Ana ' }))
-    expect(refund.invoice).toMatchObject({ transactionType: 'Refund', referentDocumentNumber: '5VPJ-24', buyerId: '123', cashier: 'Ana' })
+    const refund = buildInvoice(filled({ transactionType: 'Refund', referentDocumentNumber: ' 5VPJ-24 ', buyerId: '123' }))
+    expect(refund.invoice).toMatchObject({ transactionType: 'Refund', referentDocumentNumber: '5VPJ-24', buyerId: '123' })
+    // The API names the signed-in user.
+    expect(refund.invoice).not.toHaveProperty('cashier')
+    
   })
 
   it('a form that is ready has no problems', () => {
@@ -145,6 +148,11 @@ describe('invoice form', () => {
       'payment.vouchers',
     ])
     expect(result?.form.lines[0]).toEqual({ name: 'Tea', quantity: '1', unitPrice: '100', label: 'A' })
+  })
+
+  it('a cashier typed in the JSON is listed as dropped: the form always uses the signed-in user', () => {
+    const json = JSON.stringify({ external_id: 'X-1', invoice: { ...buildInvoice(filled({})).invoice, cashier: 'Ana' } })
+    expect(formFromJson(json)?.dropped).toEqual(['invoice.cashier'])
   })
 
   it('text that is not an invoice object is refused', () => {

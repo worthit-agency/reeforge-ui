@@ -30,7 +30,6 @@ export interface InvoiceFormState {
   transactionType: TransactionType
   referentDocumentNumber: string
   buyerId: string
-  cashier: string
   lines: LineForm[]
   payments: PaymentForm[]
   /** Once the amount of the only payment is typed by hand, it stops following the items total. */
@@ -53,7 +52,6 @@ export function emptyForm(now = new Date()): InvoiceFormState {
     transactionType: 'Sale',
     referentDocumentNumber: '',
     buyerId: '',
-    cashier: '',
     lines: [emptyLine()],
     payments: [{ paymentType: 'Cash', amount: '' }],
     paymentTouched: false,
@@ -151,7 +149,6 @@ export function invoiceProblems(form: InvoiceFormState): string[] {
   }
   if (form.referentDocumentNumber.trim().length > 50) problems.push('The original invoice number is at most 50 characters.')
   if (form.buyerId.trim().length > 20) problems.push('The buyer ID is at most 20 characters.')
-  if (form.cashier.trim().length > 50) problems.push('The cashier is at most 50 characters.')
 
   form.lines.forEach((l, i) => problems.push(...lineProblems(l, i + 1)))
 
@@ -175,13 +172,12 @@ export interface InvoiceRequestBody {
     transactionType: TransactionType
     referentDocumentNumber?: string
     buyerId?: string
-    cashier?: string
     payment: { amount: number; paymentType: string }[]
     items: { name: string; quantity: number; unitPrice: number; labels: string[]; totalAmount: number }[]
   }
 }
 
-/** The request body. Optional fields are left out when empty. */
+/** The request body. Optional fields are left out when empty; the API adds the cashier (the signed-in user) and the POS Number. */
 export function buildInvoice(form: InvoiceFormState): InvoiceRequestBody {
   const optional = (value: string) => (value.trim() ? value.trim() : undefined)
   return {
@@ -191,7 +187,6 @@ export function buildInvoice(form: InvoiceFormState): InvoiceRequestBody {
       transactionType: form.transactionType,
       ...(optional(form.referentDocumentNumber) && { referentDocumentNumber: optional(form.referentDocumentNumber) }),
       ...(optional(form.buyerId) && { buyerId: optional(form.buyerId) }),
-      ...(optional(form.cashier) && { cashier: optional(form.cashier) }),
       payment: form.payments.map((p) => ({ amount: toNumber(p.amount), paymentType: p.paymentType })),
       items: form.lines.map((l) => ({
         name: l.name.trim(),
@@ -212,7 +207,7 @@ const str = (v: unknown): string => (typeof v === 'string' || typeof v === 'numb
 const oneOf = <T extends string>(allowed: readonly T[], v: unknown, fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback)
 
 const SUPPORTED = {
-  invoice: ['invoiceType', 'transactionType', 'referentDocumentNumber', 'buyerId', 'cashier', 'payment', 'items'],
+  invoice: ['invoiceType', 'transactionType', 'referentDocumentNumber', 'buyerId', 'payment', 'items'],
   item: ['name', 'quantity', 'unitPrice', 'labels', 'totalAmount'],
   payment: ['amount', 'paymentType'],
 }
@@ -256,7 +251,6 @@ export function formFromJson(textValue: string): { form: InvoiceFormState; dropp
       transactionType: oneOf(TRANSACTION_TYPES, inv.transactionType, 'Sale'),
       referentDocumentNumber: str(inv.referentDocumentNumber),
       buyerId: str(inv.buyerId),
-      cashier: str(inv.cashier),
       lines: items.length
         ? items.map((it) => ({
             name: str(it.name),
