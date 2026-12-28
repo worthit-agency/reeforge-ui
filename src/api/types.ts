@@ -63,6 +63,8 @@ export interface Me {
   email: string
   is_platform_admin: boolean
   companies: Array<{ id: number; business_name: string; channel: Channel; role: Role }>
+  /** What the app shows about itself (VSMS accreditation). Missing until the API with it is deployed. */
+  product?: { name: string; manufacturer: string; version: string }
 }
 
 /** A person of a company: pending until they accept the invitation, and only then with access. */

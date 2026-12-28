@@ -1,5 +1,5 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, ApiError } from './client'
+import { api, apiFile, ApiError } from './client'
 import type {
   Certificate,
   Channel,
@@ -182,6 +182,22 @@ export function useDeleteCertificate(companyId: number) {
 }
 
 // ---- Invoices
+/** Downloads the fiscal PDF of a fiscalized invoice: the document given to the customer. */
+export const useDownloadInvoicePdf = (companyId: number) =>
+  useMutation({
+    mutationFn: async (invoice: Pick<Invoice, 'id' | 'invoice_number'>) => {
+      const url = URL.createObjectURL(await apiFile(`/companies/${companyId}/invoices/${invoice.id}/pdf`))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `${invoice.invoice_number ?? invoice.id}.pdf`
+      document.body.append(link)
+      link.click()
+      link.remove()
+      // Later: some browsers start reading the file only after this handler returns.
+      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    },
+  })
+
 export const useInvoices = (companyId: number, page: number, status: string) =>
   useQuery({
     queryKey: ['invoices', companyId, page, status],
