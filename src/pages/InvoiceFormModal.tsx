@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { errorMessage } from '../api/client'
-import { useCreateInvoice, useInvoices, useTaxRates } from '../api/hooks'
+import { useCreateInvoice, useInvoices, useMe, useTaxRates } from '../api/hooks'
 import { asSentence, taxCoreRejection } from '../api/taxcore'
 import { PAYMENT_TYPES } from '../api/types'
 import { IconTrash } from '../components/icons'
@@ -50,6 +50,7 @@ export function InvoiceFormModal({ companyId, onClose }: { companyId: number; on
   const create = useCreateInvoice(companyId)
   const slow = useSlow(create.isPending, SLOW_AFTER_MS)
   const rates = useTaxRates(companyId)
+  const cashier = useMe().data?.name
   // The labels TaxCore offers this company; without them (still loading, or TaxCore did not answer) the label is typed.
   const offered = rates.data && rates.data.length > 0 ? rates.data : null
   const labels = offered ? offered.map((r) => r.label) : null
@@ -255,11 +256,12 @@ export function InvoiceFormModal({ companyId, onClose }: { companyId: number; on
                 <Field label="Buyer ID">
                   <input className="rf-input" value={form.buyerId} onChange={(e) => set({ buyerId: e.target.value })} />
                 </Field>
-                <Field label="Cashier">
-                  <input className="rf-input" value={form.cashier} onChange={(e) => set({ cashier: e.target.value })} />
-                </Field>
               </div>
             </details>
+
+            {cashier && (
+              <p className="rf-help" style={{ margin: 0 }}>Cashier on the invoice: <strong>{cashier}</strong></p>
+            )}
 
             <div className="inv-totals" role="status">
               <span>Items <strong>{money(itemsTotal(form))}</strong></span>
