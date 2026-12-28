@@ -49,8 +49,11 @@ describe('invoice form', () => {
     })
     expect('referentDocumentNumber' in body.invoice).toBe(false)
 
-    const refund = buildInvoice(filled({ transactionType: 'Refund', referentDocumentNumber: ' 5VPJ-24 ', buyerId: '123', cashier: ' Ana ' }))
-    expect(refund.invoice).toMatchObject({ transactionType: 'Refund', referentDocumentNumber: '5VPJ-24', buyerId: '123', cashier: 'Ana' })
+    const refund = buildInvoice(filled({ transactionType: 'Refund', referentDocumentNumber: ' 5VPJ-24 ', buyerId: '123' }))
+    expect(refund.invoice).toMatchObject({ transactionType: 'Refund', referentDocumentNumber: '5VPJ-24', buyerId: '123' })
+    // The API names the signed-in user.
+    expect(refund.invoice).not.toHaveProperty('cashier')
+    
   })
 
   it('a form that is ready has no problems', () => {
