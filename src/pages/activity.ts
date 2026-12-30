@@ -62,8 +62,8 @@ export function detailText(entry: Pick<AuditEntry, 'details'>): string {
   if ('from' in d && 'to' in d) return `${String(d.from)} → ${String(d.to)}`
   return Object.entries(d)
     .filter(([, v]) => v !== null && v !== '' && typeof v !== 'object')
-    // The internal id of a cancellation says nothing: its number and the cancelled one are there.
-    .filter(([, v]) => !String(v).startsWith(CANCELLATION_PREFIX))
+    // The internal id of a signed cancellation says nothing: its number is there. A rejected one has nothing else.
+    .filter(([, v]) => !(d.invoice_number && String(v).startsWith(CANCELLATION_PREFIX)))
     .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${String(v)}`)
     .join(' · ')
 }

@@ -1,30 +1,37 @@
 import { useState } from 'react'
 import { useCancelInvoice } from '../api/hooks'
-import type { Invoice } from '../api/types'
+import type { Channel, Invoice } from '../api/types'
 import { Modal } from '../components/ui'
 import { formatDate, formatVT } from '../format'
+import { canFiscalizeByHand } from './channels'
 import { cancelFailure, cancellationState, fiscalizedToday } from './invoices'
 
 /**
  * Cancels a signed invoice that has an error and nobody paid (A4): TaxCore signs the opposite
- * operation. The API cannot know whether it was paid, so the person has to say so.
+ * operation. The API cannot know whether it was paid, so the person has to say so. It does not say
+ * whether the invoice is a sale or a refund either, so the texts are true for both.
  */
 export function CancelInvoiceModal({
   companyId,
+  channel,
   invoice,
   onClose,
   onCancelled,
 }: {
   companyId: number
+  /** How the company fiscalizes now: where a paid invoice is corrected, wherever this one was born. */
+  channel: Channel
   invoice: Invoice
   onClose: () => void
   onCancelled: (message: string) => void
 }) {
   const cancel = useCancelInvoice(companyId)
   const [notPaid, setNotPaid] = useState(false)
-  const failure = cancel.isError ? cancelFailure(cancel.error) : null
+  const unfinished = cancellationState(invoice) === 'unfinished'
+  const [inDoubt, setInDoubt] = useState(unfinished)
+  const failure = cancel.isError ? cancelFailure(cancel.error, inDoubt) : null
   const fromXero = invoice.external_id.startsWith('xero:')
-  const retrying = cancel.isError || cancellationState(invoice) === 'unfinished'
+  const retrying = cancel.isError || unfinished
 
   return (
     <Modal
@@ -46,6 +53,7 @@ export function CancelInvoiceModal({
                   onCancelled(`Invoice ${invoice.invoice_number} cancelled${fromXero ? '. Now void it in Xero' : ''}`)
                   onClose()
                 },
+                onError: (e) => setInDoubt(cancelFailure(e, inDoubt).inDoubt),
               })
             }
           >
@@ -56,12 +64,16 @@ export function CancelInvoiceModal({
     >
       <div className="stack" style={{ gap: 12 }}>
         <p style={{ margin: 0 }}>
-          Do this when the invoice has an error and was not paid. TaxCore signs the opposite operation for the full amount, {formatVT(invoice.total_amount)}. <strong>It cannot be undone.</strong>
+          Do this when it has an error and no money was received or returned for it. TaxCore signs the opposite operation for the full amount, {formatVT(invoice.total_amount)}. <strong>It cannot be undone.</strong>
         </p>
-        <p style={{ margin: 0 }}>If the customer already paid, do not cancel it: {fromXero ? 'create a credit note in Xero' : 'issue a refund'} instead.</p>
+        <p style={{ margin: 0 }}>
+          If money already changed hands, do not cancel it. {canFiscalizeByHand(channel)
+            ? 'Correct a sale the customer paid with a refund, and a refund you already returned with a new sale.'
+            : 'Correct it in Xero: a sale the customer paid with a credit note, and a refund you already returned with a new invoice.'}
+        </p>
         {!fiscalizedToday(invoice) && (
           <div className="rf-alert rf-alert--warning">
-            <div><strong>This invoice is not from today.</strong> It was fiscalized on {formatDate(invoice.fiscalized_at)}. Check that it was not paid since.</div>
+            <div><strong>This invoice is not from today.</strong> It was fiscalized on {formatDate(invoice.fiscalized_at)}. Check that no money changed hands since.</div>
           </div>
         )}
         {fromXero && (

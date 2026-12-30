@@ -7,7 +7,14 @@ Segunda parte de A4 (acreditación VSMS). El encuadre aceptado por el usuario el
 3. **Terminado cuando**: en staging, se cancela una factura en cada canal desde la UI, la lista marca «Cancelled» sin recargar, las dos facturas se enlazan y Activity muestra «Invoice cancelled».
 
 ## Suposiciones
-- La acción va en el menú «…» de la fila, como las demás acciones de fila (DESIGN.md).
+- La acción va en el menú «…» de la fila, como las demás acciones de fila (DESIGN.md), y también en el detalle, para llegar a ella desde una cancelación fallida.
 - La confirmación es una casilla: es lo que se envía como `confirm_not_paid`.
 - El botón para salir dice «Keep invoice», porque «Cancel» se confundiría con cancelar la factura.
 - En una factura de Xero se recuerda anular después el documento allí.
+
+## Revisión independiente (2026-12-30)
+Corregido: el texto que al cancelar un refund llevaba a emitir otro, y el que negaba la cancelación mientras podía estar firmándose; además, la alternativa según el canal actual, la acción en el detalle, dos refrescos de caché y las cancelaciones rechazadas en Activity. Queda, sin corregir:
+- La API no dice si la factura es venta o refund: los textos sirven para los dos.
+- Una cancelación rechazada (nunca firmada) se marca «Cancellation unfinished», igual que una en duda: la API solo da su `status`.
+- Si la empresa se archiva con la pestaña abierta, sale el texto genérico del 404 de Laravel, como en otras pantallas.
+- Sin pruebas de componentes: el modal y los menús se comprobaron en un navegador con una API simulada, no en staging.

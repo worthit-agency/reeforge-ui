@@ -97,7 +97,7 @@ export function InvoicesTab({
                       <Menu label={`Actions for invoice ${i.external_id}`} buttonClass="rf-btn rf-btn--ghost rf-icon-btn rf-btn--sm" trigger={<IconMore />}>
                         {(close) => (
                           <button type="button" className="rf-menu__item rf-menu__item--danger" role="menuitem" onClick={() => { close(); setCancelling(i) }}>
-                            <IconBan />{cancellationState(i) === 'unfinished' ? 'Finish cancellation' : 'Cancel invoice'}
+                            <IconBan />{cancelLabel(i)}
                           </button>
                         )}
                       </Menu>
@@ -120,13 +120,15 @@ export function InvoicesTab({
         </div>
       )}
 
-      {open !== null && <InvoiceDetail key={open} companyId={companyId} id={open} onOpen={setOpen} onClose={() => setOpen(null)} />}
+      {open !== null && <InvoiceDetail key={open} companyId={companyId} id={open} onOpen={setOpen} onCancel={canCancel ? (i) => { setOpen(null); setCancelling(i) } : undefined} onClose={() => setOpen(null)} />}
       {creating && <InvoiceFormModal companyId={companyId} onClose={() => setCreating(false)} />}
       {deleting && <DeleteInvoiceModal companyId={companyId} invoice={deleting} onClose={() => setDeleting(null)} onDeleted={onDone} />}
-      {cancelling && <CancelInvoiceModal companyId={companyId} invoice={cancelling} onClose={() => setCancelling(null)} onCancelled={onDone} />}
+      {cancelling && <CancelInvoiceModal companyId={companyId} channel={channel} invoice={cancelling} onClose={() => setCancelling(null)} onCancelled={onDone} />}
     </div>
   )
 }
+
+const cancelLabel = (invoice: Invoice) => (cancellationState(invoice) === 'unfinished' ? 'Finish cancellation' : 'Cancel invoice')
 
 /** Next to the status: a cancelled invoice stays fiscalized, because what was signed never changes. */
 function CancellationBadge({ invoice }: { invoice: Invoice }) {
@@ -139,7 +141,20 @@ function LinkedNumber({ invoice, onOpen }: { invoice: LinkedInvoice; onOpen: (id
   return <button type="button" className="rf-link rf-mono" onClick={() => onOpen(invoice.id)}>{invoice.invoice_number ?? 'View it'}</button>
 }
 
-function InvoiceDetail({ companyId, id, onOpen, onClose }: { companyId: number; id: string; onOpen: (id: string) => void; onClose: () => void }) {
+function InvoiceDetail({
+  companyId,
+  id,
+  onOpen,
+  onCancel,
+  onClose,
+}: {
+  companyId: number
+  id: string
+  onOpen: (id: string) => void
+  /** Missing when the role may not cancel. Also here: a failed cancellation leads to its invoice through this window. */
+  onCancel?: (invoice: Invoice) => void
+  onClose: () => void
+}) {
   const q = useInvoice(companyId, id)
   const pdf = useDownloadInvoicePdf(companyId)
   const i = q.data
@@ -150,6 +165,7 @@ function InvoiceDetail({ companyId, id, onOpen, onClose }: { companyId: number; 
       foot={
         <>
           <button className="rf-btn rf-btn--secondary" onClick={onClose}>Close</button>
+          {i?.can_cancel && onCancel && <button className="rf-btn rf-btn--danger-ghost" onClick={() => onCancel(i)}>{cancelLabel(i)}</button>}
           {i?.status === 'fiscalized' && (
             <button className="rf-btn rf-btn--primary" disabled={pdf.isPending} aria-busy={pdf.isPending} onClick={() => pdf.mutate(i)}>
               {pdf.isPending ? 'Preparing PDF…' : 'Download PDF'}
@@ -170,7 +186,7 @@ function InvoiceDetail({ companyId, id, onOpen, onClose }: { companyId: number; 
             <span className="rf-muted">· {i.attempts} attempt{i.attempts === 1 ? '' : 's'}</span>
           </div>
           {i.warning && <div className="rf-alert rf-alert--warning">{i.warning}</div>}
-          {i.error && <div className="rf-alert rf-alert--danger">{i.error.message ?? 'TaxCore rejected the invoice.'}{i.error.retryable ? ' Resending the same data may work.' : ''}</div>}
+          {i.error && <div className="rf-alert rf-alert--danger">{i.error.message ?? 'TaxCore rejected the invoice.'}{i.error.retryable ? (i.cancels ? ' Open the invoice it cancels to try again.' : ' Resending the same data may work.') : ''}</div>}
           <dl className="rf-sm" style={{ margin: 0 }}>
             <dt className="rf-muted">TaxCore number</dt><dd className="rf-mono">{i.invoice_number ?? '—'}</dd>
             {i.cancels && <><dt className="rf-muted">Cancels</dt><dd><LinkedNumber invoice={i.cancels} onOpen={onOpen} /></dd></>}

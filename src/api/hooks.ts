@@ -246,8 +246,12 @@ export function useDeleteInvoice(companyId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (invoiceId: string) => api(`/companies/${companyId}/invoices/${invoiceId}`, { method: 'DELETE' }),
-    // The list and the status counters share the ['invoices', companyId] prefix.
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['invoices', companyId] }),
+    // The list and the status counters share the ['invoices', companyId] prefix. The details too:
+    // the invoice a deleted cancellation was for still links to it.
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['invoices', companyId] })
+      qc.invalidateQueries({ queryKey: ['invoice', companyId] })
+    },
   })
 }
 
@@ -263,6 +267,7 @@ export function useCancelInvoice(companyId: number) {
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ['invoices', companyId] })
       qc.invalidateQueries({ queryKey: ['invoice', companyId] })
+      qc.invalidateQueries({ queryKey: ['audit'] })
     },
   })
 }

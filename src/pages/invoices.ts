@@ -32,24 +32,42 @@ export function fiscalizedToday(invoice: Pick<Invoice, 'fiscalized_at'>, now = n
   return !!invoice.fiscalized_at && vanuatuDay(new Date(invoice.fiscalized_at)) === vanuatuDay(now)
 }
 
-/** Why a cancellation did not go through, and what is true now. */
-export function cancelFailure(error: unknown): { tone: 'warning' | 'danger'; title: string; text: string } {
+/** nexo-bk refuses (409) a second request while the first is still with TaxCore. */
+const isBeingSent = (error: ApiError) => error.status === 409 && error.message.includes('already being sent')
+
+export interface CancelFailure {
+  tone: 'warning' | 'danger'
+  title: string
+  text: string
+  /** True while it is not known whether TaxCore signed it. */
+  inDoubt: boolean
+}
+
+/**
+ * Why a cancellation did not go through, and what is true now. `wasInDoubt`: an earlier attempt may
+ * have been signed, so a refusal of this one proves nothing; only an answer of TaxCore settles it
+ * (nexo-bk marks it retryable while an earlier attempt may be signed).
+ */
+export function cancelFailure(error: unknown, wasInDoubt = false): CancelFailure {
   const rejection = taxCoreRejection(error)
 
-  // No answer from us or from TaxCore: it may be signed, and repeating it is safe.
-  if (rejection?.retryable || !(error instanceof ApiError) || error.status >= 500) {
-    return {
-      tone: 'warning',
-      title: 'The cancellation is not finished.',
-      text: `${rejection ? `${asSentence(rejection.message)} ` : ''}Try again: it is never signed twice.`,
-    }
-  }
-  if (rejection) {
+  if (rejection && !rejection.retryable) {
     return {
       tone: 'danger',
       title: rejection.notSent ? 'The cancellation was not sent to TaxCore.' : 'TaxCore rejected the cancellation.',
       text: `${asSentence(rejection.message)} Nothing was signed: the invoice is not cancelled.`,
+      inDoubt: false,
     }
   }
-  return { tone: error.status === 409 ? 'warning' : 'danger', title: 'The invoice was not cancelled.', text: errorMessage(error) }
+  const refused = error instanceof ApiError && error.status < 500 && !rejection
+  if (refused && !wasInDoubt && !isBeingSent(error)) {
+    return { tone: error.status === 409 ? 'warning' : 'danger', title: 'The invoice was not cancelled.', text: errorMessage(error), inDoubt: false }
+  }
+  const reason = rejection?.message ?? (refused ? errorMessage(error) : '')
+  return {
+    tone: 'warning',
+    title: 'The cancellation is not finished.',
+    text: `${reason ? `${asSentence(reason)} ` : ''}Wait a moment and try again: it is never signed twice.`,
+    inDoubt: true,
+  }
 }

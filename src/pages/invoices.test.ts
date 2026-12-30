@@ -50,19 +50,29 @@ describe('cancelFailure', () => {
 
   it('says why the API refused it', () => {
     const f = cancelFailure(new ApiError(409, 'A-B-46 has a refund (A-B-41): cancel that refund first.'))
-    expect(f).toEqual({ tone: 'warning', title: 'The invoice was not cancelled.', text: 'A-B-46 has a refund (A-B-41): cancel that refund first.' })
+    expect(f).toEqual({ tone: 'warning', title: 'The invoice was not cancelled.', text: 'A-B-46 has a refund (A-B-41): cancel that refund first.', inDoubt: false })
   })
   it('calls it unfinished, not failed, when it may have been signed', () => {
     const f = cancelFailure(failed(503, { message: 'TaxCore did not answer', retryable: true }))
     expect(f.title).toBe('The cancellation is not finished.')
-    expect(f.text).toBe('TaxCore did not answer. Try again: it is never signed twice.')
+    expect(f.text).toBe('TaxCore did not answer. Wait a moment and try again: it is never signed twice.')
     // A cut connection or a proxy error leaves the same doubt.
     expect(cancelFailure(new TypeError('Failed to fetch')).title).toBe('The cancellation is not finished.')
     expect(cancelFailure(new ApiError(504, 'Request failed (504)')).title).toBe('The cancellation is not finished.')
   })
+  it('never denies it while an attempt may still be signed', () => {
+    const sending = new ApiError(409, 'This invoice is already being sent to TaxCore.')
+    for (const f of [cancelFailure(sending), cancelFailure(sending, true), cancelFailure(new ApiError(429, 'Too Many Attempts.'), true)]) {
+      expect(f.title).toBe('The cancellation is not finished.')
+      expect(f.inDoubt).toBe(true)
+    }
+    expect(cancelFailure(new ApiError(429, 'Too Many Attempts.')).title).toBe('The invoice was not cancelled.')
+    // A final answer of TaxCore settles the doubt.
+    expect(cancelFailure(failed(422, { message: 'Invalid buyer', retryable: false }), true).inDoubt).toBe(false)
+  })
   it('says nothing was signed when TaxCore rejects it or it was never sent', () => {
     expect(cancelFailure(failed(422, { message: 'Invalid buyer', retryable: false }))).toEqual({
-      tone: 'danger', title: 'TaxCore rejected the cancellation.', text: 'Invalid buyer. Nothing was signed: the invoice is not cancelled.',
+      tone: 'danger', title: 'TaxCore rejected the cancellation.', text: 'Invalid buyer. Nothing was signed: the invoice is not cancelled.', inDoubt: false,
     })
     expect(cancelFailure(failed(422, { code: 'certificate_unavailable', message: 'No certificate', retryable: false })).title).toBe('The cancellation was not sent to TaxCore.')
   })

@@ -27,6 +27,7 @@ describe('activity', () => {
     expect(detailText({ details: { external_id: 'ORD-1', invoice_number: 'A-B-1', total: 100 } })).toBe('external id: ORD-1 · invoice number: A-B-1 · total: 100')
     expect(detailText({ details: { tax_labels: { OUTPUT: 'A' }, payment_type: 'Other' } })).toBe('payment type: Other')
     expect(detailText({ details: { external_id: 'nexo-cancel:01m7', invoice_number: 'A-B-49', referent: 'A-B-46' } })).toBe('invoice number: A-B-49 · referent: A-B-46')
+    expect(detailText({ details: { external_id: 'nexo-cancel:01m7', code: 'taxcore_http_400' } })).toBe('external id: nexo-cancel:01m7 · code: taxcore_http_400')
     expect(detailText({ details: {} })).toBe('')
   })
 })
