@@ -15,5 +15,12 @@ Segunda parte de A5 (acreditación VSMS). El encuadre aceptado por el usuario el
 ## Hecho (2026-12-30)
 - Botón «Daily report» en Invoices y su ventana (`DailyReportModal`), con la descarga del PDF. 86 pruebas, tipos, estilo y build limpios.
 - Recorrido en un navegador con una API simulada y el reloj de otro huso: día inicial, día abierto, documentos no incluidos, día vacío, fecha futura o borrada, error con reintento, fallo del PDF, móvil, canal Xero y usuario sin permisos.
-- Falta: revisión independiente, publicarlo en staging y comprobarlo allí con los dos roles. La API (nexo-bk#62) va antes que la UI.
+- Falta: publicarlo en staging y comprobarlo allí con los dos roles. La API (nexo-bk#62) va antes que la UI.
 - Sin pruebas de componentes: el repositorio no las tiene.
+
+## Revisión independiente (2026-12-30)
+Nada bloqueaba. Corregido: al bajar el PDF se vuelve a leer el informe, para que la pantalla no quede con cifras anteriores; la ventana abierta pasa de día sola a medianoche de Vanuatu; el fallo de un PDF dice de qué día es y no se pierde al cambiar de día; mensajes de fecha exactos; avisos para lectores de pantalla; las tablas solo pasan a tarjetas en el móvil; la nota de cancelaciones dice que también están en los medios de pago.
+
+Queda:
+- Si la UI se publica antes que la API, la ventana muestra un mensaje interno de Laravel: la API va primero.
+- Lo que solo se ve con pruebas de componentes (qué día se pide al bajar el PDF, qué columna lleva cada importe) se comprobó en el navegador, no con pruebas automáticas.

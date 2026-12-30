@@ -202,20 +202,27 @@ export const useDownloadInvoicePdf = (companyId: number) =>
       downloadFile(`/companies/${companyId}/invoices/${invoice.id}/pdf`, `${invoice.invoice_number ?? invoice.id}.pdf`),
   })
 
-/** What was fiscalized in one day. Never from the cache: more invoices may have come since. */
-export const useDailyReport = (companyId: number, date: string, enabled: boolean) =>
+/**
+ * What was fiscalized in one day. Never from the cache: more invoices may have come since. `today` is in
+ * the key so a report left open is read again when the day ends.
+ */
+export const useDailyReport = (companyId: number, date: string, today: string, enabled: boolean) =>
   useQuery({
-    queryKey: ['daily-report', companyId, date],
+    queryKey: ['daily-report', companyId, date, today],
     queryFn: () => api<{ data: DailyReport }>(`/companies/${companyId}/invoices/daily-report?date=${date}`).then((r) => r.data),
     enabled,
     staleTime: 0,
     gcTime: 0,
   })
 
-export const useDownloadDailyReport = (companyId: number) =>
-  useMutation({
+export function useDownloadDailyReport(companyId: number) {
+  const qc = useQueryClient()
+  return useMutation({
     mutationFn: (date: string) => downloadFile(`/companies/${companyId}/invoices/daily-report/pdf?date=${date}`, `daily-report-${date}.pdf`),
+    // The PDF is calculated again: the screen must not stay with older figures.
+    onSuccess: (_, date) => qc.invalidateQueries({ queryKey: ['daily-report', companyId, date] }),
   })
+}
 
 export const useInvoices = (companyId: number, page: number, status: string) =>
   useQuery({

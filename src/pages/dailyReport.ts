@@ -4,8 +4,15 @@ import { formatVT } from '../format'
 /** The API takes no earlier day: there was no fiscal invoice before. */
 export const FIRST_DAY = '2020-01-01'
 
-/** A whole date, not one half typed (year 0002) nor in the future of Vanuatu. */
-export const isReportDay = (date: string, today: string) => /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= FIRST_DAY && date <= today
+/** Why there is no report for that date (none chosen, half typed as year 0002, or not started in Vanuatu), or null. */
+export function dayError(date: string, today: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return 'Choose a day.'
+  if (date < FIRST_DAY) return 'Choose a day from 2020 on.'
+  return date > today ? 'This day has not started in Vanuatu yet.' : null
+}
+
+/** "29 Dec 2026" for a YYYY-MM-DD, without moving it to another day. */
+export const dayName = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', dateStyle: 'medium' })
 
 /** Like every amount, but with its decimals if it has any: rounded figures would not add up. */
 export function reportAmount(amount: number | null): string {

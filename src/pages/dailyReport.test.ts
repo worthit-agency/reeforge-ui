@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import type { DailyReport } from '../api/types'
-import { isEmptyDay, isReportDay, notIncluded, paymentLabel, reportAmount, vanuatuTime } from './dailyReport'
+import { dayError, dayName, isEmptyDay, notIncluded, paymentLabel, reportAmount, vanuatuTime } from './dailyReport'
 import { vanuatuDay } from './invoices'
 
-describe('isReportDay', () => {
+describe('dayError', () => {
   it('takes a whole day up to today', () => {
-    expect(isReportDay('2026-12-31', '2026-12-31')).toBe(true)
-    expect(isReportDay('2027-01-01', '2026-12-31')).toBe(false)
+    expect(dayError('2026-12-31', '2026-12-31')).toBeNull()
+    expect(dayError('2020-01-01', '2026-12-31')).toBeNull()
+    expect(dayError('2027-01-01', '2026-12-31')).toContain('not started')
   })
   it('refuses an empty or half-typed date', () => {
-    expect(isReportDay('', '2026-12-31')).toBe(false)
-    expect(isReportDay('0002-12-30', '2026-12-31')).toBe(false)
-    expect(isReportDay('2019-12-31', '2026-12-31')).toBe(false)
+    expect(dayError('', '2026-12-31')).toBe('Choose a day.')
+    expect(dayError('0002-12-30', '2026-12-31')).toContain('from 2020')
+    expect(dayError('2019-12-31', '2026-12-31')).toContain('from 2020')
   })
 })
 
@@ -45,12 +46,19 @@ describe('notIncluded', () => {
 })
 
 it('knows a day without invoices, whatever their type', () => {
-  const day = (count: number) => ({ invoices: [{ invoice_type: 'Copy', sale: { count, total: null }, refund: { count: 0, total: null } }] }) as unknown as DailyReport
-  expect(isEmptyDay(day(0))).toBe(true)
-  expect(isEmptyDay(day(1))).toBe(false)
+  const day = (sales: number, refunds: number) => ({ invoices: [{ invoice_type: 'Copy', sale: { count: sales, total: null }, refund: { count: refunds, total: null } }] }) as unknown as DailyReport
+  expect(isEmptyDay(day(0, 0))).toBe(true)
+  expect(isEmptyDay(day(1, 0))).toBe(false)
+  // Only cancellations, for example.
+  expect(isEmptyDay(day(0, 1))).toBe(false)
+})
+
+it('names a day without moving it', () => {
+  expect(dayName('2026-12-29')).toBe('29 Dec 2026')
 })
 
 it('writes the payment types in words', () => {
   expect(paymentLabel('WireTransfer')).toBe('Wire transfer')
+  expect(paymentLabel('MobileMoney')).toBe('Mobile money')
   expect(paymentLabel('Cash')).toBe('Cash')
 })
