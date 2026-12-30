@@ -96,7 +96,7 @@ export function InvoicesTab({
       </div>
 
       <form className="invoice-filters" role="search" onSubmit={(e) => { e.preventDefault(); narrow({ search: text.trim() }) }}>
-        <Field label="Search" help="All or part of it. Brings its refunds and cancellation too.">
+        <Field label="Search" help="All or part of it. Brings its refunds, copies and cancellation too.">
           <input ref={searchBox} className="rf-input" type="search" maxLength={100} placeholder="Invoice number or buyer TIN" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
         </Field>
         <Field key={`from-${round}`} label="From" help="Day fiscalized, in Vanuatu">
