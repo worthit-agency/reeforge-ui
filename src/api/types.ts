@@ -34,6 +34,7 @@ export type Ability =
   | 'revokeCertificates'
   | 'fiscalize'
   | 'deleteInvoice'
+  | 'cancelInvoice'
   | 'manageXero'
   | 'connectXero'
   | 'disconnectXero'
@@ -113,8 +114,15 @@ export interface RevokeCertificateResult {
 
 export type InvoiceStatus = 'pending' | 'fiscalized' | 'failed'
 
+/** The other half of a cancellation, as each of the two invoices names it. */
+export interface LinkedInvoice {
+  id: string
+  invoice_number: string | null
+  status: InvoiceStatus
+}
+
 export interface Invoice {
-  id: number
+  id: string
   external_id: string
   company_id: number
   certificate_id: number | null
@@ -129,6 +137,12 @@ export interface Invoice {
   journal?: string | null
   verification_qr?: string | null
   error: { message?: string; retryable?: boolean; [k: string]: unknown } | null
+  /** The invoice this one cancels. */
+  cancels: LinkedInvoice | null
+  /** Its cancellation, signed or not: only a fiscalized one cancels it. */
+  cancelled_by: LinkedInvoice | null
+  /** Whether to offer it. The API may still refuse (409), e.g. a sale with a refund. */
+  can_cancel: boolean
   warning: string | null
   xero_synced_at: string | null
   fiscalized_at: string | null

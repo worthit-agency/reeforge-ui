@@ -5,6 +5,7 @@ describe('activity', () => {
   it('names known actions and keeps unknown ones readable', () => {
     expect(actionLabel('invoice.fiscalized')).toBe('Invoice fiscalized')
     expect(actionLabel('user.role_changed')).toBe('Role changed')
+    expect(actionLabel('invoice.cancelled')).toBe('Invoice cancelled')
     expect(actionLabel('certificate.revoked')).toBe('Certificate revoked')
     expect(ACTION_OPTIONS).toContainEqual({ value: 'certificate.revoked', label: 'Certificate revoked' })
     expect(actionLabel('company.archived')).toBe('Company archived')
@@ -25,6 +26,7 @@ describe('activity', () => {
     expect(detailText({ details: { from: 'Acme Ltd', to: 'Acme Limited' } })).toBe('Acme Ltd → Acme Limited')
     expect(detailText({ details: { external_id: 'ORD-1', invoice_number: 'A-B-1', total: 100 } })).toBe('external id: ORD-1 · invoice number: A-B-1 · total: 100')
     expect(detailText({ details: { tax_labels: { OUTPUT: 'A' }, payment_type: 'Other' } })).toBe('payment type: Other')
+    expect(detailText({ details: { external_id: 'nexo-cancel:01m7', invoice_number: 'A-B-49', referent: 'A-B-46' } })).toBe('invoice number: A-B-49 · referent: A-B-46')
     expect(detailText({ details: {} })).toBe('')
   })
 })

@@ -1,4 +1,5 @@
 import type { AuditEntry } from '../api/types'
+import { CANCELLATION_PREFIX } from './invoices'
 
 // What each audit action means, in words. The backend lists its actions in Swagger
 // (AuditLog::ACTIONS); one it adds before this list knows it still shows readably.
@@ -19,6 +20,7 @@ const ACTIONS: Record<string, string> = {
   'certificate.deleted': 'Certificate deleted',
   'invoice.fiscalized': 'Invoice fiscalized',
   'invoice.refund_fiscalized': 'Refund fiscalized',
+  'invoice.cancelled': 'Invoice cancelled',
   'invoice.rejected': 'Invoice rejected by TaxCore',
   'invoice.deleted': 'Rejected invoice deleted',
   'user.invited': 'User invited',
@@ -60,6 +62,8 @@ export function detailText(entry: Pick<AuditEntry, 'details'>): string {
   if ('from' in d && 'to' in d) return `${String(d.from)} → ${String(d.to)}`
   return Object.entries(d)
     .filter(([, v]) => v !== null && v !== '' && typeof v !== 'object')
+    // The internal id of a cancellation says nothing: its number and the cancelled one are there.
+    .filter(([, v]) => !String(v).startsWith(CANCELLATION_PREFIX))
     .map(([k, v]) => `${k.replace(/_/g, ' ')}: ${String(v)}`)
     .join(' · ')
 }

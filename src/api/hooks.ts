@@ -245,13 +245,29 @@ export function useRevokeCertificate(companyId: number) {
 export function useDeleteInvoice(companyId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (invoiceId: number) => api(`/companies/${companyId}/invoices/${invoiceId}`, { method: 'DELETE' }),
+    mutationFn: (invoiceId: string) => api(`/companies/${companyId}/invoices/${invoiceId}`, { method: 'DELETE' }),
     // The list and the status counters share the ['invoices', companyId] prefix.
     onSuccess: () => qc.invalidateQueries({ queryKey: ['invoices', companyId] }),
   })
 }
 
-export const useInvoice = (companyId: number, id: number | null) =>
+/**
+ * Signs the opposite operation (A4). Repeating it never signs twice. The lists are refreshed on
+ * failure too: an unfinished cancellation is saved and must show on its invoice.
+ */
+export function useCancelInvoice(companyId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (invoiceId: string) =>
+      api<{ data: Invoice }>(`/companies/${companyId}/invoices/${invoiceId}/cancel`, { method: 'POST', body: { confirm_not_paid: true } }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['invoices', companyId] })
+      qc.invalidateQueries({ queryKey: ['invoice', companyId] })
+    },
+  })
+}
+
+export const useInvoice = (companyId: number, id: string | null) =>
   useQuery({
     queryKey: ['invoice', companyId, id],
     enabled: id !== null,

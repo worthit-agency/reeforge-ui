@@ -19,7 +19,7 @@ export function DeleteInvoiceModal({
 
   return (
     <Modal
-      title={`Delete invoice ${invoice.external_id}?`}
+      title={invoice.cancels ? 'Delete this rejected cancellation?' : `Delete invoice ${invoice.external_id}?`}
       onClose={onClose}
       foot={
         <>
@@ -48,7 +48,9 @@ export function DeleteInvoiceModal({
           <div className="rf-alert rf-alert--danger"><div><strong>TaxCore rejected it.</strong> {invoice.error.message}</div></div>
         )}
         <p style={{ margin: 0 }}>
-          This invoice was never signed, so deleting it erases it from Reeforge. You can send the same external ID again afterwards. It cannot be undone.
+          {invoice.cancels
+            ? 'It was never signed, so deleting it erases it from Reeforge. The invoice it was for is not cancelled and does not change. It cannot be undone.'
+            : 'This invoice was never signed, so deleting it erases it from Reeforge. You can send the same external ID again afterwards. It cannot be undone.'}
         </p>
         {/* A 409 is an expected refusal (it may be signed): say why, without the generic failure wording. */}
         {del.error instanceof ApiError && del.error.status === 409 ? (

@@ -1,15 +1,16 @@
 import { useState } from 'react'
 import { useDownloadInvoicePdf, useInvoice, useInvoiceCounts, useInvoices } from '../api/hooks'
-import type { Channel, Invoice, InvoiceStatus } from '../api/types'
-import { IconMore, IconTrash } from '../components/icons'
+import type { Channel, Invoice, InvoiceStatus, LinkedInvoice } from '../api/types'
+import { IconBan, IconMore, IconTrash } from '../components/icons'
 import { Menu } from '../components/Menu'
 import { Badge, Empty, ErrorAlert, Modal, Pager, Skeleton } from '../components/ui'
 import { STATUS_BADGE } from '../components/status'
 import { formatDate, formatVT } from '../format'
+import { CancelInvoiceModal } from './CancelInvoiceModal'
 import { DeleteInvoiceModal } from './DeleteInvoiceModal'
 import { InvoiceFormModal } from './InvoiceFormModal'
 import { canFiscalizeByHand } from './channels'
-import { canDeleteInvoice } from './invoices'
+import { canDeleteInvoice, cancellationState, invoiceName } from './invoices'
 
 const FILTERS: Array<{ value: '' | InvoiceStatus; label: string }> = [
   { value: '', label: 'All' },
@@ -21,22 +22,25 @@ const FILTERS: Array<{ value: '' | InvoiceStatus; label: string }> = [
 export function InvoicesTab({
   companyId,
   channel,
-  onDeleted,
+  onDone,
   canFiscalize,
   canDelete,
+  canCancel,
 }: {
   companyId: number
   channel: Channel
-  onDeleted: (message: string) => void
+  onDone: (message: string) => void
   /** The company Admin and its accountants; never the Super Admin. */
   canFiscalize: boolean
   canDelete: boolean
+  canCancel: boolean
 }) {
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState<'' | InvoiceStatus>('')
-  const [open, setOpen] = useState<number | null>(null)
+  const [open, setOpen] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState<Invoice | null>(null)
+  const [cancelling, setCancelling] = useState<Invoice | null>(null)
   const q = useInvoices(companyId, page, status)
   const counts = useInvoiceCounts(companyId)
 
@@ -78,18 +82,28 @@ export function InvoicesTab({
             <tbody>
               {q.data.data.map((i) => (
                 <tr key={i.id} onClick={() => setOpen(i.id)} style={{ cursor: 'pointer' }}>
-                  <td className="rf-col-id trunc rf-cell-title" title={i.external_id}>{i.external_id}</td>
+                  <td className="rf-col-id trunc rf-cell-title" title={invoiceName(i)}>{invoiceName(i)}</td>
                   <td className="rf-col-id" data-label="TaxCore number">{i.invoice_number ?? '—'}</td>
                   <td data-label="Status">
                     <Badge cls={STATUS_BADGE[i.status].cls}>{STATUS_BADGE[i.status].label}</Badge>
+                    <CancellationBadge invoice={i} />
                     {i.warning && <span title={i.warning}> ⚠</span>}
                   </td>
                   <td className="rf-col-num" data-label="Total">{formatVT(i.total_amount)}</td>
                   <td data-label="Created">{formatDate(i.created_at)}</td>
-                  {/* Only an invoice TaxCore rejected for good can be deleted; the rest never gets a menu. */}
+                  {/* A signed invoice can be cancelled and one TaxCore rejected for good deleted, never both; the rest gets no menu. */}
                   <td className="rf-col-num rf-cell-actions" onClick={(e) => e.stopPropagation()}>
-                    {canDelete && canDeleteInvoice(i) && (
+                    {canCancel && i.can_cancel && (
                       <Menu label={`Actions for invoice ${i.external_id}`} buttonClass="rf-btn rf-btn--ghost rf-icon-btn rf-btn--sm" trigger={<IconMore />}>
+                        {(close) => (
+                          <button type="button" className="rf-menu__item rf-menu__item--danger" role="menuitem" onClick={() => { close(); setCancelling(i) }}>
+                            <IconBan />{cancellationState(i) === 'unfinished' ? 'Finish cancellation' : 'Cancel invoice'}
+                          </button>
+                        )}
+                      </Menu>
+                    )}
+                    {canDelete && canDeleteInvoice(i) && (
+                      <Menu label={`Actions for invoice ${invoiceName(i)}`} buttonClass="rf-btn rf-btn--ghost rf-icon-btn rf-btn--sm" trigger={<IconMore />}>
                         {(close) => (
                           <button type="button" className="rf-menu__item rf-menu__item--danger" role="menuitem" onClick={() => { close(); setDeleting(i) }}>
                             <IconTrash />Delete invoice
@@ -106,20 +120,32 @@ export function InvoicesTab({
         </div>
       )}
 
-      {open !== null && <InvoiceDetail companyId={companyId} id={open} onClose={() => setOpen(null)} />}
+      {open !== null && <InvoiceDetail key={open} companyId={companyId} id={open} onOpen={setOpen} onClose={() => setOpen(null)} />}
       {creating && <InvoiceFormModal companyId={companyId} onClose={() => setCreating(false)} />}
-      {deleting && <DeleteInvoiceModal companyId={companyId} invoice={deleting} onClose={() => setDeleting(null)} onDeleted={onDeleted} />}
+      {deleting && <DeleteInvoiceModal companyId={companyId} invoice={deleting} onClose={() => setDeleting(null)} onDeleted={onDone} />}
+      {cancelling && <CancelInvoiceModal companyId={companyId} invoice={cancelling} onClose={() => setCancelling(null)} onCancelled={onDone} />}
     </div>
   )
 }
 
-function InvoiceDetail({ companyId, id, onClose }: { companyId: number; id: number; onClose: () => void }) {
+/** Next to the status: a cancelled invoice stays fiscalized, because what was signed never changes. */
+function CancellationBadge({ invoice }: { invoice: Invoice }) {
+  const state = cancellationState(invoice)
+  if (state === 'none') return null
+  return <>{' '}{state === 'cancelled' ? <Badge cls="rf-badge--neutral">Cancelled</Badge> : <Badge cls="rf-badge--warning">Cancellation unfinished</Badge>}</>
+}
+
+function LinkedNumber({ invoice, onOpen }: { invoice: LinkedInvoice; onOpen: (id: string) => void }) {
+  return <button type="button" className="rf-link rf-mono" onClick={() => onOpen(invoice.id)}>{invoice.invoice_number ?? 'View it'}</button>
+}
+
+function InvoiceDetail({ companyId, id, onOpen, onClose }: { companyId: number; id: string; onOpen: (id: string) => void; onClose: () => void }) {
   const q = useInvoice(companyId, id)
   const pdf = useDownloadInvoicePdf(companyId)
   const i = q.data
   return (
     <Modal
-      title={i ? `Invoice ${i.external_id}` : 'Invoice'}
+      title={i ? (i.cancels ? invoiceName(i) : `Invoice ${i.external_id}`) : 'Invoice'}
       onClose={onClose}
       foot={
         <>
@@ -139,6 +165,7 @@ function InvoiceDetail({ companyId, id, onClose }: { companyId: number; id: numb
         <div className="stack" style={{ gap: 12 }}>
           <div className="row">
             <Badge cls={STATUS_BADGE[i.status].cls}>{STATUS_BADGE[i.status].label}</Badge>
+            <CancellationBadge invoice={i} />
             <span className="rf-num">{formatVT(i.total_amount)}</span>
             <span className="rf-muted">· {i.attempts} attempt{i.attempts === 1 ? '' : 's'}</span>
           </div>
@@ -146,6 +173,8 @@ function InvoiceDetail({ companyId, id, onClose }: { companyId: number; id: numb
           {i.error && <div className="rf-alert rf-alert--danger">{i.error.message ?? 'TaxCore rejected the invoice.'}{i.error.retryable ? ' Resending the same data may work.' : ''}</div>}
           <dl className="rf-sm" style={{ margin: 0 }}>
             <dt className="rf-muted">TaxCore number</dt><dd className="rf-mono">{i.invoice_number ?? '—'}</dd>
+            {i.cancels && <><dt className="rf-muted">Cancels</dt><dd><LinkedNumber invoice={i.cancels} onOpen={onOpen} /></dd></>}
+            {i.cancelled_by && <><dt className="rf-muted">{cancellationState(i) === 'cancelled' ? 'Cancelled by' : 'Unfinished cancellation'}</dt><dd><LinkedNumber invoice={i.cancelled_by} onOpen={onOpen} /></dd></>}
             <dt className="rf-muted">Request ID</dt><dd className="rf-mono">{i.request_id ?? '—'}</dd>
             <dt className="rf-muted">Location</dt><dd>{i.certificate?.location ?? '—'}</dd>
             <dt className="rf-muted">Fiscalized</dt><dd>{formatDate(i.fiscalized_at)}</dd>
