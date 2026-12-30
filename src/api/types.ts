@@ -124,6 +124,10 @@ export interface LinkedInvoice {
 export interface Invoice {
   id: string
   external_id: string
+  /** Its number in Xero or in the client's system. */
+  source_number: string | null
+  /** Null without one, and in a cancellation. */
+  buyer_tin: string | null
   company_id: number
   certificate_id: number | null
   certificate: { uid: string; location: string; environment: string } | null

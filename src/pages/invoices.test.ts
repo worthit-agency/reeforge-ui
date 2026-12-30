@@ -21,9 +21,13 @@ const linked = (status: 'pending' | 'fiscalized' | 'failed') => ({ id: '01m7', i
 
 describe('invoiceName', () => {
   it('names a cancellation by the invoice it cancels, never by its internal id', () => {
-    expect(invoiceName({ external_id: 'nexo-cancel:01m7', cancels: linked('fiscalized') })).toBe('Cancellation of A-B-46')
-    expect(invoiceName({ external_id: 'nexo-cancel:01m7', cancels: null })).toBe('Cancellation')
-    expect(invoiceName({ external_id: 'ORD-1', cancels: null })).toBe('ORD-1')
+    expect(invoiceName({ external_id: 'nexo-cancel:01m7', source_number: null, cancels: linked('fiscalized') })).toBe('Cancellation of A-B-46')
+    expect(invoiceName({ external_id: 'nexo-cancel:01m7', source_number: null, cancels: null })).toBe('Cancellation')
+  })
+  it('uses the number in Xero, and the external ID the client chose', () => {
+    expect(invoiceName({ external_id: 'xero:0a1b', source_number: 'INV-0035', cancels: null })).toBe('INV-0035')
+    expect(invoiceName({ external_id: 'xero:0a1b', source_number: null, cancels: null })).toBe('xero:0a1b')
+    expect(invoiceName({ external_id: 'ORD-1', source_number: 'F-9', cancels: null })).toBe('ORD-1')
   })
 })
 

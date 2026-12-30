@@ -5,6 +5,8 @@ import type { Invoice } from '../api/types'
 /** external_id nexo-bk gives a cancellation (InvoiceCancellation::EXTERNAL_PREFIX): internal, never shown. */
 export const CANCELLATION_PREFIX = 'nexo-cancel:'
 
+export const isFromXero = (invoice: Pick<Invoice, 'external_id'>) => invoice.external_id.startsWith('xero:')
+
 /**
  * Same rule as nexo-bk: only an invoice TaxCore rejected for good was never signed.
  * Fiscalized, pending and retryable failures may be (or become) signed, so they are never deleted.
@@ -13,10 +15,11 @@ export function canDeleteInvoice(invoice: Pick<Invoice, 'status' | 'error'>): bo
   return invoice.status === 'failed' && invoice.error?.retryable === false
 }
 
-/** How the lists call an invoice: its external ID, or what it cancels. */
-export function invoiceName(invoice: Pick<Invoice, 'external_id' | 'cancels'>): string {
+/** How the lists call an invoice: what it cancels, its number in Xero (its external ID there is a long internal code), or its external ID. */
+export function invoiceName(invoice: Pick<Invoice, 'external_id' | 'source_number' | 'cancels'>): string {
   if (invoice.cancels?.invoice_number) return `Cancellation of ${invoice.cancels.invoice_number}`
-  return invoice.external_id.startsWith(CANCELLATION_PREFIX) ? 'Cancellation' : invoice.external_id
+  if (invoice.external_id.startsWith(CANCELLATION_PREFIX)) return 'Cancellation'
+  return (isFromXero(invoice) && invoice.source_number) || invoice.external_id
 }
 
 /** An invoice is cancelled only once its cancellation is signed; until then it can be tried again. */

@@ -2,6 +2,7 @@ import { ApiError } from '../api/client'
 import { useDeleteInvoice } from '../api/hooks'
 import type { Invoice } from '../api/types'
 import { ErrorAlert, Modal } from '../components/ui'
+import { invoiceName } from './invoices'
 
 /** Confirms a permanent delete of an invoice TaxCore rejected; the API refuses (409) anything that may be signed. */
 export function DeleteInvoiceModal({
@@ -19,7 +20,7 @@ export function DeleteInvoiceModal({
 
   return (
     <Modal
-      title={invoice.cancels ? 'Delete this rejected cancellation?' : `Delete invoice ${invoice.external_id}?`}
+      title={invoice.cancels ? 'Delete this rejected cancellation?' : `Delete invoice ${invoiceName(invoice)}?`}
       onClose={onClose}
       foot={
         <>

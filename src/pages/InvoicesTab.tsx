@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useDownloadInvoicePdf, useInvoice, useInvoiceCounts, useInvoices } from '../api/hooks'
 import type { Channel, Invoice, InvoiceStatus, LinkedInvoice } from '../api/types'
 import { IconBan, IconMore, IconTrash } from '../components/icons'
 import { Menu } from '../components/Menu'
-import { Badge, Empty, ErrorAlert, Modal, Pager, Skeleton } from '../components/ui'
+import { Badge, Empty, ErrorAlert, Field, Modal, Pager, Skeleton } from '../components/ui'
 import { STATUS_BADGE } from '../components/status'
 import { formatDate, formatVT } from '../format'
 import { CancelInvoiceModal } from './CancelInvoiceModal'
@@ -11,7 +11,9 @@ import { DailyReportModal } from './DailyReportModal'
 import { DeleteInvoiceModal } from './DeleteInvoiceModal'
 import { InvoiceFormModal } from './InvoiceFormModal'
 import { canFiscalizeByHand } from './channels'
-import { canDeleteInvoice, cancellationState, invoiceName } from './invoices'
+import { FIRST_DAY } from './dailyReport'
+import { isFiltered, matchText, NO_FILTERS, rangeError, type InvoiceFilters } from './invoiceFilters'
+import { canDeleteInvoice, cancellationState, invoiceName, isFromXero } from './invoices'
 
 const FILTERS: Array<{ value: '' | InvoiceStatus; label: string }> = [
   { value: '', label: 'All' },
@@ -43,8 +45,20 @@ export function InvoicesTab({
   const [reporting, setReporting] = useState(false)
   const [deleting, setDeleting] = useState<Invoice | null>(null)
   const [cancelling, setCancelling] = useState<Invoice | null>(null)
-  const q = useInvoices(companyId, page, status)
-  const counts = useInvoiceCounts(companyId)
+  // What is typed, and what is asked for: a request once the typing stops, not one per letter.
+  const [text, setText] = useState('')
+  const [filters, setFilters] = useState<InvoiceFilters>(NO_FILTERS)
+  const narrow = (change: Partial<InvoiceFilters>) => { setFilters((f) => ({ ...f, ...change })); setPage(1) }
+  useEffect(() => {
+    if (text.trim() === filters.search) return
+    const timer = setTimeout(() => { setFilters((f) => ({ ...f, search: text.trim() })); setPage(1) }, 300)
+    return () => clearTimeout(timer)
+  }, [text, filters.search])
+  const showAll = () => { setText(''); setFilters(NO_FILTERS); setStatus(''); setPage(1) }
+  const badRange = rangeError(filters)
+  const filtered = isFiltered(filters)
+  const q = useInvoices(companyId, page, status, filters, !badRange)
+  const counts = useInvoiceCounts(companyId, filters, !badRange)
 
   return (
     <div className="stack">
@@ -68,17 +82,44 @@ export function InvoicesTab({
         )}
       </div>
 
+      <form className="invoice-filters" role="search" onSubmit={(e) => { e.preventDefault(); narrow({ search: text.trim() }) }}>
+        <Field label="Search" help="All or part of it. Brings its refunds and cancellation too.">
+          <input className="rf-input" type="search" maxLength={100} placeholder="Invoice number or buyer TIN" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
+        </Field>
+        <Field label="From" help="Days in Vanuatu">
+          <input className="rf-input" type="date" min={FIRST_DAY} value={filters.from} aria-invalid={!!badRange} onChange={(e) => narrow({ from: e.target.value })} />
+        </Field>
+        <Field label="To" error={badRange ?? undefined}>
+          <input className="rf-input" type="date" min={FIRST_DAY} value={filters.to} aria-invalid={!!badRange} onChange={(e) => narrow({ to: e.target.value })} />
+        </Field>
+      </form>
+      {/* Always there, so a screen reader hears it change. */}
+      <div className="row rf-sm" role="status">
+        {filtered && !badRange && q.data && q.data.data.length > 0 && (
+          <>
+            <span>{matchText(q.data.meta.total)}.</span>
+            <button type="button" className="rf-link" onClick={showAll}>Show all invoices</button>
+          </>
+        )}
+      </div>
+
       {q.isError && <ErrorAlert error={q.error} onRetry={() => q.refetch()} />}
       {q.isLoading && <Skeleton />}
       {q.data && q.data.data.length === 0 && (
-        <Empty title="No invoices" text={status ? 'No invoice has this status.' : channel === 'xero' ? 'Invoices appear here when you approve them in Xero.' : 'Invoices appear here when you fiscalize them.'} />
+        filtered || status ? (
+          <Empty
+            title="No invoices match"
+            text={`Nothing found with these filters.${channel === 'xero' ? ' Documents held before TaxCore are in the Xero tab.' : ''}`}
+            action={<button type="button" className="rf-btn rf-btn--secondary" onClick={showAll}>Show all invoices</button>}
+          />
+        ) : <Empty title="No invoices" text={channel === 'xero' ? 'Invoices appear here when you approve them in Xero.' : 'Invoices appear here when you fiscalize them.'} />
       )}
       {q.data && q.data.data.length > 0 && (
         <div className="rf-table-wrap rf-table-wrap--menus">
           <table className="rf-table rf-table--stack">
             <thead>
               <tr>
-                <th>External ID</th><th>TaxCore number</th><th>Status</th><th className="rf-col-num">Total</th><th>Created</th>
+                <th>Invoice</th><th>TaxCore number</th><th>Status</th><th className="rf-col-num">Total</th><th>Created</th>
                 <th style={{ width: 48 }}><span className="rf-sr-only">Actions</span></th>
               </tr>
             </thead>
@@ -97,7 +138,7 @@ export function InvoicesTab({
                   {/* A signed invoice can be cancelled and one TaxCore rejected for good deleted, never both; the rest gets no menu. */}
                   <td className="rf-col-num rf-cell-actions" onClick={(e) => e.stopPropagation()}>
                     {canCancel && i.can_cancel && (
-                      <Menu label={`Actions for invoice ${i.external_id}`} buttonClass="rf-btn rf-btn--ghost rf-icon-btn rf-btn--sm" trigger={<IconMore />}>
+                      <Menu label={`Actions for invoice ${invoiceName(i)}`} buttonClass="rf-btn rf-btn--ghost rf-icon-btn rf-btn--sm" trigger={<IconMore />}>
                         {(close) => (
                           <button type="button" className="rf-menu__item rf-menu__item--danger" role="menuitem" onClick={() => { close(); setCancelling(i) }}>
                             <IconBan />{cancelLabel(i)}
@@ -164,7 +205,7 @@ function InvoiceDetail({
   const i = q.data
   return (
     <Modal
-      title={i ? (i.cancels ? invoiceName(i) : `Invoice ${i.external_id}`) : 'Invoice'}
+      title={i ? (i.cancels ? invoiceName(i) : `Invoice ${invoiceName(i)}`) : 'Invoice'}
       onClose={onClose}
       foot={
         <>
@@ -195,6 +236,8 @@ function InvoiceDetail({
             <dt className="rf-muted">TaxCore number</dt><dd className="rf-mono">{i.invoice_number ?? '—'}</dd>
             {i.cancels && <><dt className="rf-muted">Cancels</dt><dd><LinkedNumber invoice={i.cancels} onOpen={onOpen} /></dd></>}
             {i.cancelled_by && <><dt className="rf-muted">{cancellationState(i) === 'cancelled' ? 'Cancelled by' : 'Unfinished cancellation'}</dt><dd><LinkedNumber invoice={i.cancelled_by} onOpen={onOpen} /></dd></>}
+            {i.source_number && <><dt className="rf-muted">{isFromXero(i) ? 'Number in Xero' : 'Own number'}</dt><dd className="rf-mono">{i.source_number}</dd></>}
+            {i.buyer_tin && <><dt className="rf-muted">Buyer TIN</dt><dd className="rf-mono">{i.buyer_tin}</dd></>}
             <dt className="rf-muted">Request ID</dt><dd className="rf-mono">{i.request_id ?? '—'}</dd>
             <dt className="rf-muted">Location</dt><dd>{i.certificate?.location ?? '—'}</dd>
             <dt className="rf-muted">Fiscalized</dt><dd>{formatDate(i.fiscalized_at)}</dd>

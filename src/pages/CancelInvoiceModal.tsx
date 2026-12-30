@@ -4,7 +4,7 @@ import type { Channel, Invoice } from '../api/types'
 import { Modal } from '../components/ui'
 import { formatDate, formatVT } from '../format'
 import { canFiscalizeByHand } from './channels'
-import { cancelFailure, cancellationState, fiscalizedToday } from './invoices'
+import { cancelFailure, cancellationState, isFromXero, fiscalizedToday } from './invoices'
 
 /**
  * Cancels a signed invoice that has an error and nobody paid (A4): TaxCore signs the opposite
@@ -30,7 +30,7 @@ export function CancelInvoiceModal({
   const unfinished = cancellationState(invoice) === 'unfinished'
   const [inDoubt, setInDoubt] = useState(unfinished)
   const failure = cancel.isError ? cancelFailure(cancel.error, inDoubt) : null
-  const fromXero = invoice.external_id.startsWith('xero:')
+  const fromXero = isFromXero(invoice)
   const retrying = cancel.isError || unfinished
 
   return (

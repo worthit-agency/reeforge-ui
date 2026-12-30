@@ -19,6 +19,7 @@ import type {
   XeroConnection,
   XeroPending,
 } from './types'
+import { invoiceQuery, NO_FILTERS, type InvoiceFilters } from '../pages/invoiceFilters'
 
 // ---- Auth
 export const login = (email: string, password: string) =>
@@ -224,26 +225,23 @@ export function useDownloadDailyReport(companyId: number) {
   })
 }
 
-export const useInvoices = (companyId: number, page: number, status: string) =>
+export const useInvoices = (companyId: number, page: number, status: string, filters: InvoiceFilters = NO_FILTERS, enabled = true) =>
   useQuery({
-    queryKey: ['invoices', companyId, page, status],
-    queryFn: () =>
-      api<Paginated<Invoice>>(
-        `/companies/${companyId}/invoices?page=${page}&per_page=20${status ? `&status=${status}` : ''}`,
-      ),
+    queryKey: ['invoices', companyId, page, status, filters],
+    queryFn: () => api<Paginated<Invoice>>(`/companies/${companyId}/invoices?${invoiceQuery(filters, status, { page, per_page: 20 })}`),
+    enabled,
   })
 
 /** Totals per status for the filter counters: one single-row request each, read from meta.total. */
 export const INVOICE_COUNT_STATUSES = ['', 'fiscalized', 'pending', 'failed'] as const
 
-export const useInvoiceCounts = (companyId: number) =>
+export const useInvoiceCounts = (companyId: number, filters: InvoiceFilters, enabled = true) =>
   useQueries({
     queries: INVOICE_COUNT_STATUSES.map((status) => ({
-      queryKey: ['invoices', companyId, 'count', status],
+      queryKey: ['invoices', companyId, 'count', status, filters],
       queryFn: () =>
-        api<Paginated<Invoice>>(`/companies/${companyId}/invoices?per_page=1${status ? `&status=${status}` : ''}`).then(
-          (r) => r.meta.total,
-        ),
+        api<Paginated<Invoice>>(`/companies/${companyId}/invoices?${invoiceQuery(filters, status, { per_page: 1 })}`).then((r) => r.meta.total),
+      enabled,
     })),
     combine: (results) =>
       Object.fromEntries(INVOICE_COUNT_STATUSES.map((s, i) => [s, results[i].data])) as Record<
