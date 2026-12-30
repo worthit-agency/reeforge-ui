@@ -12,12 +12,13 @@ UI de A4 (acreditación VSMS). Encuadre y pruebas: `docs/encuadre/issue-cancel-i
 - Canal Xero: cancelada la venta `5VPJ3NC7-KMVACKO0-31` (`INV-0040`), firmada como `5VPJ3NC7-KMVACKO0-50`. Lista, enlaces, PDF y Activity comprobados.
 
 ## Falta
-1. `INV-0040` está pagada en Xero y no se puede anular: el usuario dice de dónde sale el pago. No quitar un pago conciliado ni crear una nota de crédito. El orden «cancelar y luego anular» se prueba con otra venta, con su estado en Xero confirmado antes de firmar (pide un sí).
+1. Probar «cancelar y luego anular en Xero» con `5VPJ3NC7-HE29WWO0-24` (`INV-0035`, VT 100), solo si el usuario confirma que está en la organización Worth It Ltd, en «Awaiting Payment» y sin pagos; si no, con una factura nueva que él apruebe en Xero. Pide un sí antes de firmar. Es la única venta de Xero cancelable, sin aviso y posterior a octubre.
 2. Cancelar desde la UI en una empresa del canal TaxCore: hace falta una cuenta de prueba en una, y un sí para firmar.
 3. Fusionar el PR 40 (lo decide una persona). Después, en nexo-bk: quitar «falta la UI» de `CLAUDE.md`, borrar `docs/relevo/issue-cancel-invoice.md` y actualizar los documentos de acreditación.
 
 ## Decisiones
 - 2026-12-30 · usuario · cancelar la 31 y no la 45, que era un refund.
+- 2026-12-30 · usuario · `INV-0040` tiene un pago real o conciliado: se deja como está en Xero, sin quitar el pago ni crear una nota de crédito.
 
 ## Cuidado
 - La API no dice si una factura es venta o refund: mira el `journal` antes de proponer una para cancelar.
@@ -25,4 +26,4 @@ UI de A4 (acreditación VSMS). Encuadre y pruebas: `docs/encuadre/issue-cancel-i
 - La auditoría guarda IP de Cloudflare (172.68.x, 172.69.x): probablemente falta `TRUSTED_PROXIES` en el servidor. Sin investigar.
 
 ## Preguntas abiertas
-- ¿El pago de `INV-0040` es dinero real o de prueba, y está conciliado?
+- ¿`INV-0035` está sin pagar en Xero?
