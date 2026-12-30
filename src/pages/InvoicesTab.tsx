@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useDownloadInvoicePdf, useInvoice, useInvoiceCounts, useInvoices } from '../api/hooks'
 import type { Channel, Invoice, InvoiceStatus, LinkedInvoice } from '../api/types'
 import { IconBan, IconMore, IconTrash } from '../components/icons'
@@ -54,11 +54,24 @@ export function InvoicesTab({
     const timer = setTimeout(() => { setFilters((f) => ({ ...f, search: text.trim() })); setPage(1) }, 300)
     return () => clearTimeout(timer)
   }, [text, filters.search])
-  const showAll = () => { setText(''); setFilters(NO_FILTERS); setStatus(''); setPage(1) }
-  const badRange = rangeError(filters)
+  // A date half typed or that does not exist reads as '' (no limit), but the box still shows it.
+  const [unfinished, setUnfinished] = useState({ from: false, to: false })
+  const checkDate = (field: 'from' | 'to', input: HTMLInputElement) => setUnfinished((u) => ({ ...u, [field]: input.validity.badInput }))
+  // A new key empties those boxes: React sees no change from '' to ''.
+  const [round, setRound] = useState(0)
+  const searchBox = useRef<HTMLInputElement>(null)
+  const showAll = () => {
+    setText(''); setFilters(NO_FILTERS); setStatus(''); setPage(1)
+    setUnfinished({ from: false, to: false }); setRound((r) => r + 1)
+    // The button goes away: without this the keyboard would start from the top of the page.
+    searchBox.current?.focus()
+  }
+  const badRange = unfinished.from || unfinished.to ? 'Finish or clear the date.' : rangeError(filters)
   const filtered = isFiltered(filters)
   const q = useInvoices(companyId, page, status, filters, !badRange)
   const counts = useInvoiceCounts(companyId, filters, !badRange)
+  // The last invoice of the last page was deleted.
+  if (q.data && page > q.data.meta.last_page) setPage(q.data.meta.last_page)
 
   return (
     <div className="stack">
@@ -68,7 +81,7 @@ export function InvoicesTab({
             <button key={f.value} aria-pressed={status === f.value} onClick={() => { setStatus(f.value); setPage(1) }}>
               {f.label}
               <span className={`rf-segmented__count${f.value === 'failed' ? ' rf-segmented__count--danger' : ''}`}>
-                {counts[f.value] ?? '–'}
+                {badRange ? '–' : counts[f.value] ?? '–'}
               </span>
             </button>
           ))}
@@ -84,28 +97,27 @@ export function InvoicesTab({
 
       <form className="invoice-filters" role="search" onSubmit={(e) => { e.preventDefault(); narrow({ search: text.trim() }) }}>
         <Field label="Search" help="All or part of it. Brings its refunds and cancellation too.">
-          <input className="rf-input" type="search" maxLength={100} placeholder="Invoice number or buyer TIN" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
+          <input ref={searchBox} className="rf-input" type="search" maxLength={100} placeholder="Invoice number or buyer TIN" autoComplete="off" value={text} onChange={(e) => setText(e.target.value)} />
         </Field>
-        <Field label="From" help="Days in Vanuatu">
-          <input className="rf-input" type="date" min={FIRST_DAY} value={filters.from} aria-invalid={!!badRange} onChange={(e) => narrow({ from: e.target.value })} />
+        <Field key={`from-${round}`} label="From" help="Day fiscalized, in Vanuatu">
+          <input className="rf-input" type="date" min={FIRST_DAY} max="9999-12-31" value={filters.from} aria-invalid={!!badRange} onChange={(e) => { checkDate('from', e.target); narrow({ from: e.target.value }) }} onBlur={(e) => checkDate('from', e.target)} />
         </Field>
-        <Field label="To" error={badRange ?? undefined}>
-          <input className="rf-input" type="date" min={FIRST_DAY} value={filters.to} aria-invalid={!!badRange} onChange={(e) => narrow({ to: e.target.value })} />
+        <Field key={`to-${round}`} label="To" error={badRange ?? undefined}>
+          <input className="rf-input" type="date" min={FIRST_DAY} max="9999-12-31" value={filters.to} aria-invalid={!!badRange} onChange={(e) => { checkDate('to', e.target); narrow({ to: e.target.value }) }} onBlur={(e) => checkDate('to', e.target)} />
         </Field>
       </form>
       {/* Always there, so a screen reader hears it change. */}
       <div className="row rf-sm" role="status">
-        {filtered && !badRange && q.data && q.data.data.length > 0 && (
-          <>
-            <span>{matchText(q.data.meta.total)}.</span>
-            <button type="button" className="rf-link" onClick={showAll}>Show all invoices</button>
-          </>
-        )}
+        {/* The button goes first, so it does not move under the pointer when leaving a date changes the text. */}
+        {(badRange || (filtered && !!q.data?.data.length)) && <button type="button" className="rf-link" onClick={showAll}>Show all invoices</button>}
+        {badRange && <span className="rf-sr-only">{badRange}</span>}
+        {filtered && !badRange && q.data && <span className={q.data.data.length ? undefined : 'rf-sr-only'}>{matchText(q.data.meta.total)}.</span>}
       </div>
 
-      {q.isError && <ErrorAlert error={q.error} onRetry={() => q.refetch()} />}
+      {!badRange && q.isError && <ErrorAlert error={q.error} onRetry={() => q.refetch()} />}
       {q.isLoading && <Skeleton />}
-      {q.data && q.data.data.length === 0 && (
+      {/* A disabled query still gives what the cache has: a list that ignores the date on screen. */}
+      {!badRange && q.data && q.data.data.length === 0 && (
         filtered || status ? (
           <Empty
             title="No invoices match"
@@ -114,7 +126,7 @@ export function InvoicesTab({
           />
         ) : <Empty title="No invoices" text={channel === 'xero' ? 'Invoices appear here when you approve them in Xero.' : 'Invoices appear here when you fiscalize them.'} />
       )}
-      {q.data && q.data.data.length > 0 && (
+      {!badRange && q.data && q.data.data.length > 0 && (
         <div className="rf-table-wrap rf-table-wrap--menus">
           <table className="rf-table rf-table--stack">
             <thead>
@@ -238,6 +250,8 @@ function InvoiceDetail({
             {i.cancelled_by && <><dt className="rf-muted">{cancellationState(i) === 'cancelled' ? 'Cancelled by' : 'Unfinished cancellation'}</dt><dd><LinkedNumber invoice={i.cancelled_by} onOpen={onOpen} /></dd></>}
             {i.source_number && <><dt className="rf-muted">{isFromXero(i) ? 'Number in Xero' : 'Own number'}</dt><dd className="rf-mono">{i.source_number}</dd></>}
             {i.buyer_tin && <><dt className="rf-muted">Buyer TIN</dt><dd className="rf-mono">{i.buyer_tin}</dd></>}
+            {/* Other windows name an unresolved invoice by it. */}
+            {isFromXero(i) && <><dt className="rf-muted">External ID</dt><dd className="rf-mono">{i.external_id}</dd></>}
             <dt className="rf-muted">Request ID</dt><dd className="rf-mono">{i.request_id ?? '—'}</dd>
             <dt className="rf-muted">Location</dt><dd>{i.certificate?.location ?? '—'}</dd>
             <dt className="rf-muted">Fiscalized</dt><dd>{formatDate(i.fiscalized_at)}</dd>

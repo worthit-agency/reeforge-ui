@@ -10,8 +10,13 @@ Segunda parte de A9 (acreditación VSMS). El encuadre aceptado por el usuario el
 - Busca al dejar de escribir (0,3 s) o con Enter. Al cambiar un filtro vuelve a la página 1; los contadores cuentan lo encontrado.
 - La lista llama a una factura de Xero por su número (`INV-0035`); a una de la API, por su External ID, como hasta ahora. El detalle añade el número propio y el TIN del comprador.
 - «Show all invoices» quita también el filtro de estado.
-- Los días son de Vanuatu, pero la columna Created sigue en la hora del navegador: fuera de Vanuatu puede verse el día anterior.
+- Los días son de Vanuatu y cuentan desde la firma; sin firma, desde la creación. La columna Created es otra fecha y va en la hora del navegador, así que puede mostrar un día distinto.
 
 ## Hecho (2026-12-30)
 - 92 pruebas, tipos, estilo y build limpios. Recorrido en un navegador con una API simulada: número, TIN, estado, un día, rango al revés, sin resultados, error con reintento, detalle y móvil.
-- Falta: revisión independiente, publicarlo en staging y comprobarlo con los dos roles. La API va antes: sin ella, la búsqueda no filtra nada y la lista sale entera como si coincidiera.
+- Falta: publicarlo en staging y comprobarlo con los dos roles. La API va antes: sin ella, la búsqueda no filtra nada y la lista sale entera como si coincidiera.
+
+## Revisión independiente (2026-12-30)
+Nada bloqueaba. Corregido: una fecha a medias o imposible da error y oculta la lista, en vez de mostrarla entera; «Show all invoices» vacía también esas fechas y deja el foco en la búsqueda; al borrar la última factura de una página se pasa a la anterior; un lector de pantalla oye que no hay resultados y el error de fechas; la ayuda dice que el día es el de la firma; el detalle de una factura de Xero muestra su External ID, que otras ventanas siguen usando.
+
+Queda: el repositorio no tiene pruebas de componentes, así que esto se comprobó en el navegador. Sin probar en Firefox, Safari ni con un lector de pantalla real.
