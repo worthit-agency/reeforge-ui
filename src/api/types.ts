@@ -178,6 +178,25 @@ export interface Paginated<T> {
 export const PAYMENT_TYPES = ['Other', 'Cash', 'Card', 'Check', 'WireTransfer', 'Voucher', 'MobileMoney'] as const
 export const XERO_PAYMENT_TYPES = PAYMENT_TYPES
 
+/** What was fiscalized in one day (GET /companies/{company}/invoices/daily-report). */
+export interface DailyReport {
+  /** YYYY-MM-DD, by TaxCore's date in Vanuatu. */
+  date: string
+  generated_at: string
+  /** The day is not over in Vanuatu. */
+  in_progress: boolean
+  /** Always the five types; total is null for those that move no money. */
+  invoices: Array<{ invoice_type: string; sale: DailyReportSide; refund: DailyReportSide }>
+  /** Normal and Advance only, like payments. */
+  totals: { sales: number; refunds: number; net: number }
+  payments: Array<{ payment_type: string; received: number; returned: number; net: number }>
+  /** The part of the totals that cancels another invoice. */
+  cancellations: { count: number; sales: number; refunds: number }
+  /** Received that day but not fiscalized. */
+  not_included: { pending: number; failed: number; xero_held: number }
+}
+export interface DailyReportSide { count: number; total: number | null }
+
 /** One audit record (GET /companies/{company}/audit, GET /audit). */
 export interface AuditEntry {
   id: number

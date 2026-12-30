@@ -1,6 +1,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, apiFile, ApiError } from './client'
 import type {
+  DailyReport,
   Certificate,
   Channel,
   AuditEntry,
@@ -182,20 +183,38 @@ export function useDeleteCertificate(companyId: number) {
 }
 
 // ---- Invoices
+async function downloadFile(path: string, name: string) {
+  const url = URL.createObjectURL(await apiFile(path))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  document.body.append(link)
+  link.click()
+  link.remove()
+  // Later: some browsers start reading the file only after this handler returns.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
 /** Downloads the fiscal PDF of a fiscalized invoice: the document given to the customer. */
 export const useDownloadInvoicePdf = (companyId: number) =>
   useMutation({
-    mutationFn: async (invoice: Pick<Invoice, 'id' | 'invoice_number'>) => {
-      const url = URL.createObjectURL(await apiFile(`/companies/${companyId}/invoices/${invoice.id}/pdf`))
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `${invoice.invoice_number ?? invoice.id}.pdf`
-      document.body.append(link)
-      link.click()
-      link.remove()
-      // Later: some browsers start reading the file only after this handler returns.
-      setTimeout(() => URL.revokeObjectURL(url), 60_000)
-    },
+    mutationFn: (invoice: Pick<Invoice, 'id' | 'invoice_number'>) =>
+      downloadFile(`/companies/${companyId}/invoices/${invoice.id}/pdf`, `${invoice.invoice_number ?? invoice.id}.pdf`),
+  })
+
+/** What was fiscalized in one day. Never from the cache: more invoices may have come since. */
+export const useDailyReport = (companyId: number, date: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['daily-report', companyId, date],
+    queryFn: () => api<{ data: DailyReport }>(`/companies/${companyId}/invoices/daily-report?date=${date}`).then((r) => r.data),
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+  })
+
+export const useDownloadDailyReport = (companyId: number) =>
+  useMutation({
+    mutationFn: (date: string) => downloadFile(`/companies/${companyId}/invoices/daily-report/pdf?date=${date}`, `daily-report-${date}.pdf`),
   })
 
 export const useInvoices = (companyId: number, page: number, status: string) =>

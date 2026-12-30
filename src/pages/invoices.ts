@@ -25,7 +25,8 @@ export function cancellationState(invoice: Pick<Invoice, 'cancelled_by'>): 'none
   return invoice.cancelled_by.status === 'fiscalized' ? 'cancelled' : 'unfinished'
 }
 
-const vanuatuDay = (date: Date) => date.toLocaleDateString('en-CA', { timeZone: 'Pacific/Efate' })
+/** YYYY-MM-DD in Vanuatu, wherever the browser is. */
+export const vanuatuDay = (date: Date) => date.toLocaleDateString('en-CA', { timeZone: 'Pacific/Efate' })
 
 /** Whether it was signed today in Vanuatu, wherever the browser is. */
 export function fiscalizedToday(invoice: Pick<Invoice, 'fiscalized_at'>, now = new Date()): boolean {

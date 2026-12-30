@@ -7,6 +7,7 @@ import { Badge, Empty, ErrorAlert, Modal, Pager, Skeleton } from '../components/
 import { STATUS_BADGE } from '../components/status'
 import { formatDate, formatVT } from '../format'
 import { CancelInvoiceModal } from './CancelInvoiceModal'
+import { DailyReportModal } from './DailyReportModal'
 import { DeleteInvoiceModal } from './DeleteInvoiceModal'
 import { InvoiceFormModal } from './InvoiceFormModal'
 import { canFiscalizeByHand } from './channels'
@@ -39,6 +40,7 @@ export function InvoicesTab({
   const [status, setStatus] = useState<'' | InvoiceStatus>('')
   const [open, setOpen] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
+  const [reporting, setReporting] = useState(false)
   const [deleting, setDeleting] = useState<Invoice | null>(null)
   const [cancelling, setCancelling] = useState<Invoice | null>(null)
   const q = useInvoices(companyId, page, status)
@@ -58,6 +60,7 @@ export function InvoicesTab({
           ))}
         </div>
         <span className="rf-toolbar__spacer" />
+        <button className="rf-btn rf-btn--secondary" onClick={() => setReporting(true)}>Daily report</button>
         {canFiscalizeByHand(channel) ? (
           canFiscalize && <button className="rf-btn rf-btn--secondary" onClick={() => setCreating(true)}>Fiscalize invoice</button>
         ) : (
@@ -121,6 +124,7 @@ export function InvoicesTab({
       )}
 
       {open !== null && <InvoiceDetail key={open} companyId={companyId} id={open} onOpen={setOpen} onCancel={canCancel ? (i) => { setOpen(null); setCancelling(i) } : undefined} onClose={() => setOpen(null)} />}
+      {reporting && <DailyReportModal companyId={companyId} onClose={() => setReporting(false)} />}
       {creating && <InvoiceFormModal companyId={companyId} onClose={() => setCreating(false)} />}
       {deleting && <DeleteInvoiceModal companyId={companyId} invoice={deleting} onClose={() => setDeleting(null)} onDeleted={onDone} />}
       {cancelling && <CancelInvoiceModal companyId={companyId} channel={channel} invoice={cancelling} onClose={() => setCancelling(null)} onCancelled={onDone} />}
