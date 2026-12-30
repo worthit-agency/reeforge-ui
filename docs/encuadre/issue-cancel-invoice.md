@@ -18,3 +18,7 @@ Corregido: el texto que al cancelar un refund llevaba a emitir otro, y el que ne
 - Una cancelación rechazada (nunca firmada) se marca «Cancellation unfinished», igual que una en duda: la API solo da su `status`.
 - Si la empresa se archiva con la pestaña abierta, sale el texto genérico del 404 de Laravel, como en otras pantallas.
 - Sin pruebas de componentes: el modal y los menús se comprobaron en un navegador con una API simulada, no en staging.
+
+## Probado en staging (2026-12-30, `105fdb9`, Worth It Ltd, sin firmar nada)
+- Admin y Contable ven la acción y la confirmación, con el botón desactivado hasta marcar la casilla. La cancelación `5VPJ3NC7-KMVACKO0-49` y su original `5VPJ3NC7-HE29WWO0-28` se enlazan, y Activity muestra «Invoice cancelled».
+- Falta: cancelar de verdad una factura en cada canal, y ver que el Super Admin no tiene la acción (comprobado solo con una API simulada).
