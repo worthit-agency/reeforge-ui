@@ -12,7 +12,7 @@ UI de A4 (acreditación VSMS). Encuadre y pruebas: `docs/encuadre/issue-cancel-i
 - Canal Xero: cancelada la venta `5VPJ3NC7-KMVACKO0-31` (`INV-0040`), firmada como `5VPJ3NC7-KMVACKO0-50`. Lista, enlaces, PDF y Activity comprobados.
 
 ## Falta
-1. Probar «cancelar y luego anular en Xero» con `5VPJ3NC7-HE29WWO0-24` (`INV-0035`, VT 100), solo si el usuario confirma que está en la organización Worth It Ltd, en «Awaiting Payment» y sin pagos; si no, con una factura nueva que él apruebe en Xero. Pide un sí antes de firmar. Es la única venta de Xero cancelable, sin aviso y posterior a octubre.
+1. El usuario anula `INV-0035` en Xero (su venta `5VPJ3NC7-HE29WWO0-24` ya está cancelada por `5VPJ3NC7-KMVACKO0-51`). Después, solo lectura en staging: `warning` de las dos vacío y 0 pendientes de Xero, como antes de anular.
 2. Cancelar desde la UI en una empresa del canal TaxCore: hace falta una cuenta de prueba en una, y un sí para firmar.
 3. Fusionar el PR 40 (lo decide una persona). Después, en nexo-bk: quitar «falta la UI» de `CLAUDE.md`, borrar `docs/relevo/issue-cancel-invoice.md` y actualizar los documentos de acreditación.
 
@@ -24,6 +24,3 @@ UI de A4 (acreditación VSMS). Encuadre y pruebas: `docs/encuadre/issue-cancel-i
 - La API no dice si una factura es venta o refund: mira el `journal` antes de proponer una para cancelar.
 - Si un script falla tras pulsar «Cancel invoice», lee el estado en la API antes de decir que no se envió o repetirlo.
 - La auditoría guarda IP de Cloudflare (172.68.x, 172.69.x): probablemente falta `TRUSTED_PROXIES` en el servidor. Sin investigar.
-
-## Preguntas abiertas
-- ¿`INV-0035` está sin pagar en Xero?

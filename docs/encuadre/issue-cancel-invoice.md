@@ -26,4 +26,5 @@ Corregido: el texto que al cancelar un refund llevaba a emitir otro, y el que ne
 - El Contable canceló desde la UI la venta `5VPJ3NC7-KMVACKO0-31` (VT 115, `INV-0040` de Xero): TaxCore sandbox firmó el refund `5VPJ3NC7-KMVACKO0-50`, una sola vez.
 - La lista marcó «Cancelled» sin recargar, las dos facturas se enlazan (Admin y Contable), ya no ofrecen cancelar y Activity muestra «Invoice cancelled». El PDF de la cancelación lleva el TIN del vendedor como Buyer y la 31 en Ref No.
 - `INV-0040` estaba pagada en Xero (visto después, por el usuario): Xero no deja anularla, y en una venta real correspondía un refund. Antes de cancelar hay que mirarlo allí, porque nexo-bk no lo sabe.
-- Falta: cancelar una venta de Xero sin pagar, anularla allí y ver que no sale un aviso falso; cancelar desde la UI en una empresa del canal TaxCore; y ver que el Super Admin no tiene la acción (comprobado solo con una API simulada).
+- Segunda, con `INV-0035` sin pagar (confirmado por el usuario antes de firmar): la venta `5VPJ3NC7-HE29WWO0-24` (VT 100) quedó cancelada por `5VPJ3NC7-KMVACKO0-51`, una sola vez, sin avisos ni pendientes.
+- Falta: que el usuario anule `INV-0035` en Xero y ver que no sale un aviso falso; cancelar desde la UI en una empresa del canal TaxCore; y ver que el Super Admin no tiene la acción (comprobado solo con una API simulada).
