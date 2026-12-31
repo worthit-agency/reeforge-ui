@@ -1,6 +1,7 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, apiFile, ApiError } from './client'
 import type {
+  DailyReport,
   Certificate,
   Channel,
   AuditEntry,
@@ -18,6 +19,7 @@ import type {
   XeroConnection,
   XeroPending,
 } from './types'
+import { invoiceQuery, NO_FILTERS, type InvoiceFilters } from '../pages/invoiceFilters'
 
 // ---- Auth
 export const login = (email: string, password: string) =>
@@ -182,42 +184,64 @@ export function useDeleteCertificate(companyId: number) {
 }
 
 // ---- Invoices
+async function downloadFile(path: string, name: string) {
+  const url = URL.createObjectURL(await apiFile(path))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  document.body.append(link)
+  link.click()
+  link.remove()
+  // Later: some browsers start reading the file only after this handler returns.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
 /** Downloads the fiscal PDF of a fiscalized invoice: the document given to the customer. */
 export const useDownloadInvoicePdf = (companyId: number) =>
   useMutation({
-    mutationFn: async (invoice: Pick<Invoice, 'id' | 'invoice_number'>) => {
-      const url = URL.createObjectURL(await apiFile(`/companies/${companyId}/invoices/${invoice.id}/pdf`))
-      const link = document.createElement('a')
-      link.href = url
-      link.download = `${invoice.invoice_number ?? invoice.id}.pdf`
-      document.body.append(link)
-      link.click()
-      link.remove()
-      // Later: some browsers start reading the file only after this handler returns.
-      setTimeout(() => URL.revokeObjectURL(url), 60_000)
-    },
+    mutationFn: (invoice: Pick<Invoice, 'id' | 'invoice_number'>) =>
+      downloadFile(`/companies/${companyId}/invoices/${invoice.id}/pdf`, `${invoice.invoice_number ?? invoice.id}.pdf`),
   })
 
-export const useInvoices = (companyId: number, page: number, status: string) =>
+/**
+ * What was fiscalized in one day. Never from the cache: more invoices may have come since. `today` is in
+ * the key so a report left open is read again when the day ends.
+ */
+export const useDailyReport = (companyId: number, date: string, today: string, enabled: boolean) =>
   useQuery({
-    queryKey: ['invoices', companyId, page, status],
-    queryFn: () =>
-      api<Paginated<Invoice>>(
-        `/companies/${companyId}/invoices?page=${page}&per_page=20${status ? `&status=${status}` : ''}`,
-      ),
+    queryKey: ['daily-report', companyId, date, today],
+    queryFn: () => api<{ data: DailyReport }>(`/companies/${companyId}/invoices/daily-report?date=${date}`).then((r) => r.data),
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+  })
+
+export function useDownloadDailyReport(companyId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (date: string) => downloadFile(`/companies/${companyId}/invoices/daily-report/pdf?date=${date}`, `daily-report-${date}.pdf`),
+    // The PDF is calculated again: the screen must not stay with older figures.
+    onSuccess: (_, date) => qc.invalidateQueries({ queryKey: ['daily-report', companyId, date] }),
+  })
+}
+
+export const useInvoices = (companyId: number, page: number, status: string, filters: InvoiceFilters = NO_FILTERS, enabled = true) =>
+  useQuery({
+    queryKey: ['invoices', companyId, page, status, filters],
+    queryFn: () => api<Paginated<Invoice>>(`/companies/${companyId}/invoices?${invoiceQuery(filters, status, { page, per_page: 20 })}`),
+    enabled,
   })
 
 /** Totals per status for the filter counters: one single-row request each, read from meta.total. */
 export const INVOICE_COUNT_STATUSES = ['', 'fiscalized', 'pending', 'failed'] as const
 
-export const useInvoiceCounts = (companyId: number) =>
+export const useInvoiceCounts = (companyId: number, filters: InvoiceFilters, enabled = true) =>
   useQueries({
     queries: INVOICE_COUNT_STATUSES.map((status) => ({
-      queryKey: ['invoices', companyId, 'count', status],
+      queryKey: ['invoices', companyId, 'count', status, filters],
       queryFn: () =>
-        api<Paginated<Invoice>>(`/companies/${companyId}/invoices?per_page=1${status ? `&status=${status}` : ''}`).then(
-          (r) => r.meta.total,
-        ),
+        api<Paginated<Invoice>>(`/companies/${companyId}/invoices?${invoiceQuery(filters, status, { per_page: 1 })}`).then((r) => r.meta.total),
+      enabled,
     })),
     combine: (results) =>
       Object.fromEntries(INVOICE_COUNT_STATUSES.map((s, i) => [s, results[i].data])) as Record<
@@ -245,13 +269,34 @@ export function useRevokeCertificate(companyId: number) {
 export function useDeleteInvoice(companyId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (invoiceId: number) => api(`/companies/${companyId}/invoices/${invoiceId}`, { method: 'DELETE' }),
-    // The list and the status counters share the ['invoices', companyId] prefix.
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['invoices', companyId] }),
+    mutationFn: (invoiceId: string) => api(`/companies/${companyId}/invoices/${invoiceId}`, { method: 'DELETE' }),
+    // The list and the status counters share the ['invoices', companyId] prefix. The details too:
+    // the invoice a deleted cancellation was for still links to it.
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['invoices', companyId] })
+      qc.invalidateQueries({ queryKey: ['invoice', companyId] })
+    },
   })
 }
 
-export const useInvoice = (companyId: number, id: number | null) =>
+/**
+ * Signs the opposite operation (A4). Repeating it never signs twice. The lists are refreshed on
+ * failure too: an unfinished cancellation is saved and must show on its invoice.
+ */
+export function useCancelInvoice(companyId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (invoiceId: string) =>
+      api<{ data: Invoice }>(`/companies/${companyId}/invoices/${invoiceId}/cancel`, { method: 'POST', body: { confirm_not_paid: true } }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['invoices', companyId] })
+      qc.invalidateQueries({ queryKey: ['invoice', companyId] })
+      qc.invalidateQueries({ queryKey: ['audit'] })
+    },
+  })
+}
+
+export const useInvoice = (companyId: number, id: string | null) =>
   useQuery({
     queryKey: ['invoice', companyId, id],
     enabled: id !== null,

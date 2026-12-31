@@ -34,6 +34,7 @@ export type Ability =
   | 'revokeCertificates'
   | 'fiscalize'
   | 'deleteInvoice'
+  | 'cancelInvoice'
   | 'manageXero'
   | 'connectXero'
   | 'disconnectXero'
@@ -113,9 +114,20 @@ export interface RevokeCertificateResult {
 
 export type InvoiceStatus = 'pending' | 'fiscalized' | 'failed'
 
+/** The other half of a cancellation, as each of the two invoices names it. */
+export interface LinkedInvoice {
+  id: string
+  invoice_number: string | null
+  status: InvoiceStatus
+}
+
 export interface Invoice {
-  id: number
+  id: string
   external_id: string
+  /** Its number in Xero or in the client's system. */
+  source_number: string | null
+  /** Null without one, and in a cancellation. */
+  buyer_tin: string | null
   company_id: number
   certificate_id: number | null
   certificate: { uid: string; location: string; environment: string } | null
@@ -129,6 +141,12 @@ export interface Invoice {
   journal?: string | null
   verification_qr?: string | null
   error: { message?: string; retryable?: boolean; [k: string]: unknown } | null
+  /** The invoice this one cancels. */
+  cancels: LinkedInvoice | null
+  /** Its cancellation, signed or not: only a fiscalized one cancels it. */
+  cancelled_by: LinkedInvoice | null
+  /** Whether to offer it. The API may still refuse (409), e.g. a sale with a refund. */
+  can_cancel: boolean
   warning: string | null
   xero_synced_at: string | null
   fiscalized_at: string | null
@@ -163,6 +181,25 @@ export interface Paginated<T> {
 /** TaxCore payment types: the invoice form and the Xero setting for unpaid invoices share them. */
 export const PAYMENT_TYPES = ['Other', 'Cash', 'Card', 'Check', 'WireTransfer', 'Voucher', 'MobileMoney'] as const
 export const XERO_PAYMENT_TYPES = PAYMENT_TYPES
+
+/** What was fiscalized in one day (GET /companies/{company}/invoices/daily-report). */
+export interface DailyReport {
+  /** YYYY-MM-DD, by TaxCore's date in Vanuatu. */
+  date: string
+  generated_at: string
+  /** The day is not over in Vanuatu. */
+  in_progress: boolean
+  /** Always the five types; total is null for those that move no money. */
+  invoices: Array<{ invoice_type: string; sale: DailyReportSide; refund: DailyReportSide }>
+  /** Normal and Advance only, like payments. */
+  totals: { sales: number; refunds: number; net: number }
+  payments: Array<{ payment_type: string; received: number; returned: number; net: number }>
+  /** The part of the totals that cancels another invoice. */
+  cancellations: { count: number; sales: number; refunds: number }
+  /** Received that day but not fiscalized. */
+  not_included: { pending: number; failed: number; xero_held: number }
+}
+export interface DailyReportSide { count: number; total: number | null }
 
 /** One audit record (GET /companies/{company}/audit, GET /audit). */
 export interface AuditEntry {
