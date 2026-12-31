@@ -47,7 +47,7 @@ describe('invoice form', () => {
         ],
       },
     })
-    expect('referentDocumentNumber' in body.invoice).toBe(false)
+    expect('referentDocumentNumber' in body.invoice).toBe(false) 
 
     const refund = buildInvoice(filled({ transactionType: 'Refund', referentDocumentNumber: ' 5VPJ-24 ', buyerId: '123' }))
     expect(refund.invoice).toMatchObject({ transactionType: 'Refund', referentDocumentNumber: '5VPJ-24', buyerId: '123' })
