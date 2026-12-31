@@ -161,6 +161,8 @@ export interface XeroConnection {
   payment_type: string | null
   configured: boolean
   reconciled_at: string | null
+  /** Day it was connected, in Vanuatu (YYYY-MM-DD): documents dated before it wait for a decision. */
+  start_date: string
   connected_at: string
 }
 
@@ -169,9 +171,13 @@ export interface XeroPending {
   xero_id: string
   number: string | null
   reason: string
+  /** Dated before Xero was connected: it is not sent until a person decides (XeroDecision). */
+  needs_decision: boolean
   last_attempt_at: string
   first_seen_at: string
 }
+
+export type XeroDecision = 'already_declared' | 'fiscalize'
 
 export interface Paginated<T> {
   data: T[]

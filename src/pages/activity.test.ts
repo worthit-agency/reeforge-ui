@@ -8,6 +8,8 @@ describe('activity', () => {
     expect(actionLabel('invoice.cancelled')).toBe('Invoice cancelled')
     expect(actionLabel('certificate.revoked')).toBe('Certificate revoked')
     expect(ACTION_OPTIONS).toContainEqual({ value: 'certificate.revoked', label: 'Certificate revoked' })
+    expect(actionLabel('xero.already_declared')).toBe('Xero document marked as already declared')
+    expect(actionLabel('xero.fiscalize_chosen')).toBe('Xero document chosen to be fiscalized')
     expect(actionLabel('company.archived')).toBe('Company archived')
     expect(actionLabel('company.unarchived')).toBe('Company reactivated')
     expect(actionLabel('invoice.voided_by_admin')).toBe('Invoice voided by admin')

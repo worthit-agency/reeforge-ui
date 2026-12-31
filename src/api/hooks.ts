@@ -17,6 +17,7 @@ import type {
   NewToken,
   Paginated,
   XeroConnection,
+  XeroDecision,
   XeroPending,
 } from './types'
 import { invoiceQuery, NO_FILTERS, type InvoiceFilters } from '../pages/invoiceFilters'
@@ -333,6 +334,8 @@ export const useXeroPending = (companyId: number, enabled: boolean) =>
     queryKey: ['xero-pending', companyId],
     enabled,
     retry: false,
+    // They leave the list in the background, once TaxCore signs them.
+    refetchInterval: (q) => (q.state.data?.length ? 30_000 : false),
     queryFn: async () => {
       try {
         return (await api<{ data: XeroPending[] }>(`/companies/${companyId}/xero/pending`)).data
@@ -369,10 +372,24 @@ export function useXeroSync(companyId: number) {
   })
 }
 
+/** Decides about a document dated before Xero was connected. Final: the API refuses (409) a second decision. */
+export function useXeroDecision(companyId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ xeroId, decision }: { xeroId: string; decision: XeroDecision }) =>
+      api(`/companies/${companyId}/xero/pending/${encodeURIComponent(xeroId)}/decision`, { method: 'POST', body: { decision } }),
+    // Also after a failure: someone else may have decided, or the answer was lost.
+    onSettled: () => qc.invalidateQueries({ queryKey: ['xero-pending', companyId] }),
+  })
+}
+
 export function useXeroDisconnect(companyId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () => api(`/companies/${companyId}/xero`, { method: 'DELETE' }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['xero', companyId] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['xero', companyId] })
+      qc.invalidateQueries({ queryKey: ['xero-pending', companyId] })
+    },
   })
 }
