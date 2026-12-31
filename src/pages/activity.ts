@@ -33,6 +33,8 @@ const ACTIONS: Record<string, string> = {
   'xero.connected': 'Xero connected',
   'xero.settings_changed': 'Xero mapping changed',
   'xero.synced': 'Synced with Xero',
+  'xero.already_declared': 'Xero document marked as already declared',
+  'xero.fiscalize_chosen': 'Xero document chosen to be fiscalized',
   'xero.disconnected': 'Xero disconnected',
   'platform.token_created': 'Platform token created',
 }

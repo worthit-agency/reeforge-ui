@@ -15,6 +15,7 @@ import { XeroTab } from './XeroTab'
 import { UsersTab } from './UsersTab'
 import { ArchiveCompanyModal } from './ArchiveCompanyModal'
 import { can } from '../permissions'
+import { decisionHint } from './xeroDecision'
 
 type Tab = CompanyTab
 const LABEL: Record<Tab, string> = { invoices: 'Invoices', certificates: 'Certificates', xero: 'Xero', users: 'Users', activity: 'Activity' }
@@ -24,7 +25,8 @@ export function CompanyPage() {
   const q = useCompany(id)
   // Xero endpoints answer 409 for a taxcore company, so they are only asked for once the channel is known to be xero.
   const isXero = q.data?.channel === 'xero'
-  const pendingCount = useXeroPending(id, isXero).data?.length ?? 0
+  const pending = useXeroPending(id, isXero).data ?? []
+  const pendingCount = pending.length
   const params = useSearchParams()[0]
   const requested = params.get('tab')
   const [picked, setTab] = useState<Tab | null>(params.get('upload') && !requested ? 'certificates' : (requested as Tab | null))
@@ -95,7 +97,7 @@ export function CompanyPage() {
       {isXero && pendingCount > 0 && tab !== 'xero' && (
         <div className="rf-alert rf-alert--warning" role="status">
           <div>
-            <strong>{pendingHeadline(pendingCount)}</strong> They are not fiscalized until the cause is fixed.{' '}
+            <strong>{pendingHeadline(pendingCount)}</strong> {decisionHint(pending) || 'They are not fiscalized until the cause is fixed.'}{' '}
             <button type="button" className="rf-link" onClick={() => setTab('xero')}>Review pending documents</button>
           </div>
         </div>
@@ -119,7 +121,7 @@ export function CompanyPage() {
 
       {tab === 'invoices' && <InvoicesTab companyId={id} channel={company.channel} onDone={setToast} canFiscalize={can(company, 'fiscalize')} canDelete={can(company, 'deleteInvoice')} canCancel={can(company, 'cancelInvoice')} />}
       {tab === 'certificates' && <CertificatesTab companyId={id} onUpload={() => setUploading(true)} onDone={setToast} abilities={company.abilities} />}
-      {tab === 'xero' && <XeroTab companyId={id} canConnect={can(company, 'connectXero')} canConfigure={can(company, 'manageXero')} canDisconnect={can(company, 'disconnectXero')} canSync={can(company, 'reconcileXero')} />}
+      {tab === 'xero' && <XeroTab companyId={id} canConnect={can(company, 'connectXero')} canConfigure={can(company, 'manageXero')} canDisconnect={can(company, 'disconnectXero')} canSync={can(company, 'reconcileXero')} canDecide={can(company, 'fiscalize')} onDone={setToast} />}
       {tab === 'users' && <UsersTab company={company} onDone={setToast} />}
       {tab === 'activity' && <ActivityTable companyId={id} />}
 

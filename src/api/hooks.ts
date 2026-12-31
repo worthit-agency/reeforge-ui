@@ -17,6 +17,7 @@ import type {
   NewToken,
   Paginated,
   XeroConnection,
+  XeroDecision,
   XeroPending,
 } from './types'
 import { invoiceQuery, NO_FILTERS, type InvoiceFilters } from '../pages/invoiceFilters'
@@ -366,6 +367,17 @@ export function useXeroSync(companyId: number) {
       qc.invalidateQueries({ queryKey: ['xero', companyId] }) // last reconciled
       qc.invalidateQueries({ queryKey: ['xero-pending', companyId] })
     },
+  })
+}
+
+/** Decides about a document dated before Xero was connected. Final: the API refuses (409) a second decision. */
+export function useXeroDecision(companyId: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ xeroId, decision }: { xeroId: string; decision: XeroDecision }) =>
+      api(`/companies/${companyId}/xero/pending/${encodeURIComponent(xeroId)}/decision`, { method: 'POST', body: { decision } }),
+    // Also after a failure: someone else may have decided, or the answer was lost.
+    onSettled: () => qc.invalidateQueries({ queryKey: ['xero-pending', companyId] }),
   })
 }
 

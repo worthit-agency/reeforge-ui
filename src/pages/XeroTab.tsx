@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { useXero, useXeroDisconnect, useXeroPending, useXeroSettings, useXeroSync } from '../api/hooks'
 import { ApiError } from '../api/client'
-import { XERO_PAYMENT_TYPES, type XeroConnection } from '../api/types'
+import { XERO_PAYMENT_TYPES, type XeroConnection, type XeroDecision, type XeroPending } from '../api/types'
 import { Badge, ErrorAlert, Field, Modal, Skeleton } from '../components/ui'
 import { formatDate, parseTaxLabels, stringifyTaxLabels } from '../format'
 import { ConnectXeroModal } from './ConnectXeroModal'
+import { DecideXeroModal } from './DecideXeroModal'
+import { dayName } from './dailyReport'
 
-type XeroPermissions = { canConnect: boolean; canConfigure: boolean; canDisconnect: boolean; canSync: boolean }
+type XeroPermissions = { canConnect: boolean; canConfigure: boolean; canDisconnect: boolean; canSync: boolean; canDecide: boolean; onDone: (message: string) => void }
 
 export function XeroTab({ companyId, ...perms }: { companyId: number } & XeroPermissions) {
   const q = useXero(companyId)
@@ -39,11 +41,12 @@ function NotConnected({ onConnect, canConnect }: { onConnect: () => void; canCon
   )
 }
 
-function Connected({ companyId, conn, onConnect, canConnect, canConfigure, canDisconnect, canSync }: { companyId: number; conn: XeroConnection; onConnect: () => void } & XeroPermissions) {
+function Connected({ companyId, conn, onConnect, canConnect, canConfigure, canDisconnect, canSync, canDecide, onDone }: { companyId: number; conn: XeroConnection; onConnect: () => void } & XeroPermissions) {
   const pending = useXeroPending(companyId, true)
   const disconnect = useXeroDisconnect(companyId)
   const sync = useXeroSync(companyId)
   const [confirm, setConfirm] = useState(false)
+  const [deciding, setDeciding] = useState<{ document: XeroPending; decision: XeroDecision } | null>(null)
   const queued = sync.data?.data.queued
 
   return (
@@ -54,6 +57,7 @@ function Connected({ companyId, conn, onConnect, canConnect, canConfigure, canDi
           {conn.configured ? <Badge cls="rf-badge--success">Connected</Badge> : <Badge cls="rf-badge--warning">Needs setup</Badge>}
         </div>
         <p className="rf-muted rf-sm" style={{ margin: 0 }}>Connected {formatDate(conn.connected_at)} · last reconciled {formatDate(conn.reconciled_at)}</p>
+        <p className="rf-muted rf-sm" style={{ margin: 0 }}>Documents dated before {dayName(conn.start_date)} are not fiscalized until the company Admin or an accountant decides.</p>
         {(canSync || canConnect || canDisconnect) && (
           <div className="row">
             {canSync && (
@@ -69,7 +73,7 @@ function Connected({ companyId, conn, onConnect, canConnect, canConfigure, canDi
         {queued !== undefined && (
           <div className="rf-alert rf-alert--success" role="status">
             {queued === 0
-              ? 'Nothing new in Xero: every approved document is already fiscalized or listed below.'
+              ? 'Nothing new in Xero: every approved document is already fiscalized, marked as declared or listed below.'
               : `${queued} Xero document${queued === 1 ? '' : 's'} queued. They are fiscalized in the next few minutes and show up in Invoices.`}
           </div>
         )}
@@ -91,7 +95,15 @@ function Connected({ companyId, conn, onConnect, canConnect, canConfigure, canDi
                   <tr key={p.xero_id}>
                     <td className="rf-col-id rf-cell-title">{p.number ?? p.xero_id}</td>
                     <td data-label="Type">{p.xero_type}</td>
-                    <td className="rf-cell-block" data-label="Reason">{p.reason}</td>
+                    <td className="rf-cell-block rf-cell-text" data-label="Reason">
+                      {p.reason}
+                      {p.needs_decision && canDecide && (
+                        <div className="row" style={{ marginTop: 8 }}>
+                          <button type="button" className="rf-btn rf-btn--secondary rf-btn--sm" aria-label={`Mark ${p.number ?? p.xero_id} as already declared`} onClick={() => setDeciding({ document: p, decision: 'already_declared' })}>Already declared</button>
+                          <button type="button" className="rf-btn rf-btn--secondary rf-btn--sm" aria-label={`Fiscalize ${p.number ?? p.xero_id}`} onClick={() => setDeciding({ document: p, decision: 'fiscalize' })}>Fiscalize</button>
+                        </div>
+                      )}
+                    </td>
                     <td data-label="Last attempt">{formatDate(p.last_attempt_at)}</td>
                   </tr>
                 ))}
@@ -100,6 +112,8 @@ function Connected({ companyId, conn, onConnect, canConnect, canConfigure, canDi
           </div>
         )}
       </div>
+
+      {deciding && <DecideXeroModal companyId={companyId} {...deciding} onClose={() => setDeciding(null)} onDecided={onDone} />}
 
       {confirm && (
         <Modal

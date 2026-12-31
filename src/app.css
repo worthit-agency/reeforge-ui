@@ -74,6 +74,9 @@ dialog.rf-modal.rf-modal--wide { width: min(880px, 100%); }
   .inv-grid--payments { grid-template-columns: 1fr 1fr auto; }
 }
 
+/* Long free text in a table: it wraps instead of pushing the next columns out of sight. */
+.rf-table td.rf-cell-text { min-width: 280px; padding-block: 10px; white-space: normal; }
+
 /* Tables become a list of cards when they do not fit: the identifier on top, "label: value" below, the row menu
    in the corner. The design system's menu tables cannot scroll sideways (the menu would be clipped), so without
    this they push the whole page wider than the screen. The widest one (invoices) is about 825px; with the side
@@ -90,6 +93,7 @@ dialog.rf-modal.rf-modal--wide { width: min(880px, 100%); }
   .rf-table--stack td { display: flex; justify-content: space-between; align-items: center; gap: 12px; height: auto; min-height: 30px; padding: 2px 0; border: 0; text-align: right; white-space: normal; overflow-wrap: anywhere; }
   .rf-table--stack td::before { content: attr(data-label); flex: none; color: var(--rf-text-muted); font-size: var(--rf-text-xs); font-weight: 600; text-align: left; }
   .rf-table--stack td.rf-col-num { text-align: right; }
+  .rf-table--stack td.rf-cell-text { min-width: 0; padding-block: 2px; }
   /* Long free text: the label sits above it and the text reads left to right at full width. */
   .rf-table--stack td.rf-cell-block { flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
   .rf-table--stack td.rf-cell-title { display: block; max-width: none; padding-right: 44px; text-align: left; font-weight: 600; white-space: normal; }
