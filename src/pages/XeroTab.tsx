@@ -7,6 +7,7 @@ import { formatDate, parseTaxLabels, stringifyTaxLabels } from '../format'
 import { ConnectXeroModal } from './ConnectXeroModal'
 import { DecideXeroModal } from './DecideXeroModal'
 import { dayName } from './dailyReport'
+import { lostOnDisconnect } from './xeroDecision'
 
 type XeroPermissions = { canConnect: boolean; canConfigure: boolean; canDisconnect: boolean; canSync: boolean; canDecide: boolean; onDone: (message: string) => void }
 
@@ -74,7 +75,7 @@ function Connected({ companyId, conn, onConnect, canConnect, canConfigure, canDi
           <div className="rf-alert rf-alert--success" role="status">
             {queued === 0
               ? 'Nothing new in Xero: every approved document is already fiscalized, marked as declared or listed below.'
-              : `${queued} Xero document${queued === 1 ? '' : 's'} queued. They are fiscalized in the next few minutes and show up in Invoices.`}
+              : `${queued} Xero document${queued === 1 ? '' : 's'} queued. In the next few minutes ${queued === 1 ? 'it shows' : 'they show'} up in Invoices, or below with the reason if ${queued === 1 ? 'it was' : 'they were'} not sent.`}
           </div>
         )}
       </div>
@@ -129,6 +130,7 @@ function Connected({ companyId, conn, onConnect, canConnect, canConfigure, canDi
           }
         >
           <p>New Xero invoices will stop being fiscalized, and the tax mapping is lost. The accountant can reconnect with a new link.</p>
+          {!!pending.data?.length && <div className="rf-alert rf-alert--warning"><div>{lostOnDisconnect(pending.data.length)}</div></div>}
           {disconnect.isError && <ErrorAlert error={disconnect.error} />}
         </Modal>
       )}

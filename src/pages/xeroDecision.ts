@@ -9,6 +9,13 @@ export function decisionHint(pending: Pick<XeroPending, 'needs_decision'>[]): st
   return `${who} a decision: dated before Xero was connected.`
 }
 
+/** What disconnecting Xero does to the waiting documents, for the windows that disconnect it; '' when none waits. */
+export function lostOnDisconnect(count: number): string {
+  if (count === 0) return ''
+  const [docs, they, change] = count === 1 ? ['1 waiting document is', 'it comes', 'it changes'] : [`${count} waiting documents are`, 'they come', 'they change']
+  return `${docs} removed from the list without being sent to TaxCore. After connecting again, ${they} back only if ${change} in Xero, so write down the numbers first.`
+}
+
 /**
  * Why a decision was not saved. 409 and 404 are final: the document is no longer waiting for one.
  * Anything else can be tried again safely, because the API never saves two decisions.

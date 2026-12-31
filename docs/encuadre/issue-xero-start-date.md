@@ -15,3 +15,6 @@ Segunda parte de la fecha de inicio de Xero. El encuadre aceptado por el usuario
 - 94 pruebas, tipos, estilo y build limpios. Recorrido en el navegador contra la API en local, con una base temporal y datos inventados: los dos botones con el Contable, la actividad y la lista sin botones con el Super Admin, un corte de red con reintento, otra persona que decide antes, pantalla ancha y móvil.
 - El aviso de la página de la empresa dice cuántos documentos esperan una decisión. El motivo largo ahora parte línea en la tabla: empujaba la última columna fuera de la vista.
 - Falta: staging. La API va antes: sin ella no hay fecha de inicio ni decisión.
+
+## Revisión independiente (2026-12-31)
+Corregido: desconectar Xero o archivar avisa de cuántos documentos en espera se quitan de la lista; «Sync now» ya no promete que todo sale en Invoices; la lista se refresca sola cada 30 segundos mientras hay algo en espera, y también al desconectar. 95 pruebas. Los componentes siguen sin pruebas automáticas: se miraron en el navegador.

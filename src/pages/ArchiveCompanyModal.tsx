@@ -1,7 +1,8 @@
-import { useArchiveCompany } from '../api/hooks'
+import { useArchiveCompany, useXeroPending } from '../api/hooks'
 import type { Company } from '../api/types'
 import { ErrorAlert, Modal } from '../components/ui'
 import { switchRefusal } from './channels'
+import { lostOnDisconnect } from './xeroDecision'
 
 /**
  * Archive or reactivate a company (Super Admin, G-07). Archiving keeps every record
@@ -10,6 +11,7 @@ import { switchRefusal } from './channels'
  */
 export function ArchiveCompanyModal({ company, onClose, onDone }: { company: Company; onClose: () => void; onDone: (message: string) => void }) {
   const archiving = company.archived_at === null
+  const waiting = useXeroPending(company.id, archiving && company.channel === 'xero').data?.length ?? 0
   const mutation = useArchiveCompany(company.id)
   // Same 409 shape as a refused channel switch: a message and, if any, the invoices to resend.
   const refusal = switchRefusal(mutation.error)
@@ -47,6 +49,7 @@ export function ArchiveCompanyModal({ company, onClose, onDone }: { company: Com
               Its invoices, certificates and activity are kept for an audit, but the company stops fiscalizing and its users lose access to it. Only Worth It can see it while it is archived.
             </p>
             {company.channel === 'xero' && <p style={{ margin: 0 }}>Its Xero connection is removed. After reactivating, the company Admin connects Xero again.</p>}
+            {waiting > 0 && <div className="rf-alert rf-alert--warning"><div>{lostOnDisconnect(waiting)}</div></div>}
             <p className="rf-muted rf-sm" style={{ margin: 0 }}>Invoices still pending, or failed with a retryable error, must be resent before it can be archived.</p>
           </>
         ) : (

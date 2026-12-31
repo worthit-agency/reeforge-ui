@@ -334,6 +334,8 @@ export const useXeroPending = (companyId: number, enabled: boolean) =>
     queryKey: ['xero-pending', companyId],
     enabled,
     retry: false,
+    // They leave the list in the background, once TaxCore signs them.
+    refetchInterval: (q) => (q.state.data?.length ? 30_000 : false),
     queryFn: async () => {
       try {
         return (await api<{ data: XeroPending[] }>(`/companies/${companyId}/xero/pending`)).data
@@ -385,6 +387,9 @@ export function useXeroDisconnect(companyId: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: () => api(`/companies/${companyId}/xero`, { method: 'DELETE' }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['xero', companyId] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['xero', companyId] })
+      qc.invalidateQueries({ queryKey: ['xero-pending', companyId] })
+    },
   })
 }
