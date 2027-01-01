@@ -4,7 +4,7 @@ import { xeroResult } from './xeroResult'
 describe('xeroResult', () => {
   it('only "connected" is a success', () => {
     expect(xeroResult('connected').ok).toBe(true)
-    for (const s of ['expired', 'denied', 'unavailable', 'organisations', 'taken', 'channel', 'archived']) expect(xeroResult(s).ok).toBe(false)
+    for (const s of ['expired', 'denied', 'unavailable', 'organisations', 'taken', 'channel', 'waiting', 'archived']) expect(xeroResult(s).ok).toBe(false)
   })
 
   it('treats unknown, missing or inherited keys as a generic failure', () => {

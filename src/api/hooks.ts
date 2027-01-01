@@ -372,7 +372,7 @@ export function useXeroSync(companyId: number) {
   })
 }
 
-/** Decides about a document dated before Xero was connected. Final: the API refuses (409) a second decision. */
+/** Decides about a waiting document (XeroPending.decisions). The API refuses (409) what can no longer be chosen. */
 export function useXeroDecision(companyId: number) {
   const qc = useQueryClient()
   return useMutation({

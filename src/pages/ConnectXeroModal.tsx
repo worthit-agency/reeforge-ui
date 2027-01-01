@@ -3,14 +3,16 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useXeroLink } from '../api/hooks'
 import { ErrorAlert, Modal } from '../components/ui'
 import { onXeroResult } from './xeroChannel'
+import { keepsOrganisation } from './xeroDecision'
 import { xeroResult, type XeroResult } from './xeroResult'
 
 /**
  * Connects (or renews) the company's Xero organisation. Xero cannot be framed, so the consent opens in a
  * pop-up; when it finishes, the pop-up reports back and this modal shows the outcome over the same page.
  * The link can also be copied for the accountant, who then finishes on the result page.
+ * While documents wait, the API only renews the same organisation: it is said before they go to Xero.
  */
-export function ConnectXeroModal({ companyId, onClose }: { companyId: number; onClose: () => void }) {
+export function ConnectXeroModal({ companyId, waiting, onClose }: { companyId: number; waiting: number; onClose: () => void }) {
   const qc = useQueryClient()
   const link = useXeroLink(companyId)
   const started = useRef(false)
@@ -87,6 +89,7 @@ export function ConnectXeroModal({ companyId, onClose }: { companyId: number; on
             <p style={{ margin: 0 }}>
               Xero opens in a new window. Choose exactly one organisation and continue; this page updates when you are back.
             </p>
+            {waiting > 0 && <div className="rf-alert rf-alert--warning"><div>{keepsOrganisation(waiting)}</div></div>}
             {blocked && (
               <div className="rf-alert rf-alert--warning" role="alert">
                 <div>The browser blocked the window. Allow pop-ups for this site and try again, or copy the link below.</div>
