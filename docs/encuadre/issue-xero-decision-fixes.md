@@ -7,7 +7,8 @@ Segunda parte de `issue/xero-decision-fixes` de nexo-bk, donde están las reglas
 3. **Terminado cuando**, en staging: los cuatro casos se ven así con la API de la misma rama.
 
 ## Pruebas
-- Las funciones puras y sus pruebas pasan (96) con un sustituto de vitest, y el compilador de TypeScript no da errores nuevos; sin las dependencias instaladas no se pudo ejecutar `npm test`, `npm run lint` ni `npm run build`, ni mirarlo en el navegador. Hay que hacerlo antes de fusionar.
+- Ejecutadas el 2027-01-02: 96 pruebas pasan (95 en #43, 92 en `develop`, 49 en `main`), y `npm run lint` y `npm run build` salen limpios.
+- La pestaña y las dos ventanas se comprobaron generando su HTML con datos inventados: cada documento muestra solo los botones que permite la API, y ninguno sin permiso. **Falta** mirarlas en el navegador y en staging.
 
 ## Despliegue
 La API de la misma rama va antes: sin el campo `decisions`, la pestaña Xero falla.
