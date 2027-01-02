@@ -8,6 +8,7 @@ const RESULTS: Record<string, XeroResult> = {
   organisations: { ok: false, title: 'Select one organisation', text: 'Authorize exactly one Xero organisation for this company. Open the link again and select only one.' },
   channel: { ok: false, title: 'This company does not use Xero', text: 'It fiscalizes through the TaxCore API. Ask the admin to switch its channel to Xero, then use a new link.' },
   taken: { ok: false, title: 'Organisation already in use', text: 'That Xero organisation is already connected to another company.' },
+  waiting: { ok: false, title: 'Organisation not changed', text: 'Documents of the current Xero organisation are still waiting in Reeforge, and changing it would lose them. The admin resolves them, or disconnects Xero first, and then creates a new link.' },
   archived: { ok: false, title: 'This company is archived', text: 'An archived company cannot connect Xero. Contact Worth It if it should be active again.' },
 }
 

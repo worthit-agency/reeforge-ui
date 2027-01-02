@@ -171,8 +171,10 @@ export interface XeroPending {
   xero_id: string
   number: string | null
   reason: string
-  /** Dated before Xero was connected: it is not sent until a person decides (XeroDecision). */
+  /** It may already be declared (dated before Xero was connected, or refund of a declared sale): it is not sent until a person decides. */
   needs_decision: boolean
+  /** What can be chosen now: both; only already_declared (that refund, or a fiscalize not sent yet); or nothing. */
+  decisions: XeroDecision[]
   last_attempt_at: string
   first_seen_at: string
 }

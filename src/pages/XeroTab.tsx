@@ -16,6 +16,7 @@ export function XeroTab({ companyId, ...perms }: { companyId: number } & XeroPer
   // The modal lives here, not in the children: connecting swaps NotConnected for Connected,
   // and it has to stay open to show the outcome.
   const [connecting, setConnecting] = useState(false)
+  const waiting = useXeroPending(companyId, !!q.data).data?.length ?? 0
   if (q.isLoading) return <Skeleton rows={3} />
   if (q.isError) return <ErrorAlert error={q.error} onRetry={() => q.refetch()} />
   return (
@@ -23,7 +24,7 @@ export function XeroTab({ companyId, ...perms }: { companyId: number } & XeroPer
       {q.data
         ? <Connected companyId={companyId} conn={q.data} onConnect={() => setConnecting(true)} {...perms} />
         : <NotConnected onConnect={() => setConnecting(true)} canConnect={perms.canConnect} />}
-      {connecting && <ConnectXeroModal companyId={companyId} onClose={() => setConnecting(false)} />}
+      {connecting && <ConnectXeroModal companyId={companyId} waiting={waiting} onClose={() => setConnecting(false)} />}
     </>
   )
 }
@@ -98,10 +99,10 @@ function Connected({ companyId, conn, onConnect, canConnect, canConfigure, canDi
                     <td data-label="Type">{p.xero_type}</td>
                     <td className="rf-cell-block rf-cell-text" data-label="Reason">
                       {p.reason}
-                      {p.needs_decision && canDecide && (
+                      {p.decisions.length > 0 && canDecide && (
                         <div className="row" style={{ marginTop: 8 }}>
                           <button type="button" className="rf-btn rf-btn--secondary rf-btn--sm" aria-label={`Mark ${p.number ?? p.xero_id} as already declared`} onClick={() => setDeciding({ document: p, decision: 'already_declared' })}>Already declared</button>
-                          <button type="button" className="rf-btn rf-btn--secondary rf-btn--sm" aria-label={`Fiscalize ${p.number ?? p.xero_id}`} onClick={() => setDeciding({ document: p, decision: 'fiscalize' })}>Fiscalize</button>
+                          {p.decisions.includes('fiscalize') && <button type="button" className="rf-btn rf-btn--secondary rf-btn--sm" aria-label={`Fiscalize ${p.number ?? p.xero_id}`} onClick={() => setDeciding({ document: p, decision: 'fiscalize' })}>Fiscalize</button>}
                         </div>
                       )}
                     </td>
